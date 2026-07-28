@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import Button from './Button';
 import Card from './Card';
 import AnimatedSection from './AnimatedSection';
@@ -14,10 +14,35 @@ export default function Contact() {
     message: '',
   });
 
+  const [captcha, setCaptcha] = useState<{
+    num1: number;
+    num2: number;
+    operator: '+' | '-';
+  }>({ num1: 8, num2: 5, operator: '+' });
+  const [captchaInput, setCaptchaInput] = useState('');
+  const [captchaError, setCaptchaError] = useState('');
+
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitStatus, setSubmitStatus] = useState<
     'idle' | 'success' | 'error'
   >('idle');
+
+  const generateNewCaptcha = useCallback(() => {
+    let n1 = Math.floor(Math.random() * 20) + 1;
+    let n2 = Math.floor(Math.random() * 20) + 1;
+    const isAddition = Math.random() < 0.5;
+    const op: '+' | '-' = isAddition ? '+' : '-';
+    if (!isAddition && n1 < n2) {
+      const temp = n1;
+      n1 = n2;
+      n2 = temp;
+    }
+    setCaptcha({ num1: n1, num2: n2, operator: op });
+  }, []);
+
+  useEffect(() => {
+    generateNewCaptcha();
+  }, [generateNewCaptcha]);
 
   const handleChange = (
     e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>
@@ -30,6 +55,22 @@ export default function Contact() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+
+    // Validate CAPTCHA
+    const expectedAnswer =
+      captcha.operator === '+'
+        ? captcha.num1 + captcha.num2
+        : captcha.num1 - captcha.num2;
+    const userAnswer = parseInt(captchaInput.trim(), 10);
+
+    if (isNaN(userAnswer) || userAnswer !== expectedAnswer) {
+      setCaptchaError('Incorrect verification answer. Please try again.');
+      setCaptchaInput('');
+      generateNewCaptcha();
+      return;
+    }
+
+    setCaptchaError('');
     setIsSubmitting(true);
 
     try {
@@ -50,13 +91,13 @@ export default function Contact() {
       });
 
       setSubmitStatus('success');
-
-      setSubmitStatus('success');
       setFormData({
         name: '',
         email: '',
         message: '',
       });
+      setCaptchaInput('');
+      generateNewCaptcha();
 
       setTimeout(() => {
         setSubmitStatus('idle');
@@ -93,11 +134,11 @@ export default function Contact() {
           </p>
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-start max-w-5xl mx-auto">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-stretch max-w-5xl mx-auto">
           
           {/* Left Block: Crypto & PGP info */}
-          <div className="lg:col-span-5 space-y-6">
-            <Card className="p-6 border border-cyber-accent/20 bg-cyber-card flex flex-col gap-4">
+          <div className="lg:col-span-5 flex flex-col justify-between space-y-6 h-full">
+            <Card className="p-6 border border-cyber-accent/20 bg-cyber-card flex flex-col gap-4 flex-1 justify-between">
               
               {/* Header connection status */}
               <div className="flex items-center gap-2.5 font-mono text-xs text-cyber-accent border-b border-cyber-accent/15 pb-4">
@@ -105,8 +146,8 @@ export default function Contact() {
                 <span>STATUS: TLS_1.3_SECURE_TUNNEL</span>
               </div>
 
-              <div>
-                <h3 className="text-lg font-bold text-white mb-2">PGP Cryptography</h3>
+              <div className="space-y-2">
+                <h3 className="text-lg font-bold text-white">PGP Cryptography</h3>
                 <p className="text-xs text-gray-400 leading-relaxed font-sans">
                   To transmit zero-day disclosures, sensitive audit reports, or private research files, please encrypt your payload utilizing the public key fingerprint below.
                 </p>
@@ -127,7 +168,7 @@ export default function Contact() {
               <a 
                 href="/resume.pdf"
                 download
-                className="w-full text-center py-2.5 rounded-xl text-xs font-mono font-bold border border-white/10 hover:border-cyber-accent-secondary/50 text-gray-300 hover:text-white bg-white/5 hover:bg-cyber-accent-secondary/5 transition-all cursor-pointer"
+                className="w-full text-center py-2.5 rounded-xl text-xs font-mono font-bold border border-white/10 hover:border-cyber-accent-secondary/50 text-gray-300 hover:text-white bg-white/5 hover:bg-cyber-accent-secondary/5 transition-all cursor-pointer mt-auto"
               >
                 Download Public Key (.asc)
               </a>
@@ -135,7 +176,7 @@ export default function Contact() {
             </Card>
             
             {/* Quick security notice */}
-            <div className="rounded-xl border border-white/5 p-4 bg-cyber-dark/30 font-mono text-[11px] text-gray-400 space-y-1.5">
+            <div className="rounded-xl border border-white/5 p-4 bg-cyber-dark/30 font-mono text-[11px] text-gray-400 space-y-1.5 shrink-0">
               <span className="text-white font-bold block mb-1 font-sans">Console Notice:</span>
               <p>• Connection requests automatically filtered.</p>
               <p>• Data streams are sanitized dynamically.</p>
@@ -143,13 +184,13 @@ export default function Contact() {
           </div>
 
           {/* Right Block: Contact Form */}
-          <div className="lg:col-span-7 w-full">
-            <Card className="p-6 md:p-8">
-              <form onSubmit={handleSubmit} className="space-y-6">
+          <div className="lg:col-span-7 w-full h-full">
+            <Card className="p-6 md:p-8 h-full flex flex-col justify-between">
+              <form onSubmit={handleSubmit} className="space-y-4 sm:space-y-5 flex flex-col h-full justify-between">
                 <div>
                   <label
                     htmlFor="name"
-                    className="block text-xs sm:text-sm font-medium text-gray-300 mb-2"
+                    className="block text-xs sm:text-sm font-medium text-gray-300 mb-1.5"
                   >
                     Your Name
                   </label>
@@ -168,7 +209,7 @@ export default function Contact() {
                 <div>
                   <label
                     htmlFor="email"
-                    className="block text-xs sm:text-sm font-medium text-gray-300 mb-2"
+                    className="block text-xs sm:text-sm font-medium text-gray-300 mb-1.5"
                   >
                     Email Address
                   </label>
@@ -187,7 +228,7 @@ export default function Contact() {
                 <div>
                   <label
                     htmlFor="message"
-                    className="block text-xs sm:text-sm font-medium text-gray-300 mb-2"
+                    className="block text-xs sm:text-sm font-medium text-gray-300 mb-1.5"
                   >
                     Message
                   </label>
@@ -197,10 +238,67 @@ export default function Contact() {
                     value={formData.message}
                     onChange={handleChange}
                     placeholder="Your message here..."
-                    rows={5}
+                    rows={4}
                     required
                     className="w-full px-4 py-2.5 sm:py-3 rounded-2xl bg-white/5 border border-white/10 backdrop-blur-md text-white placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-cyber-accent transition-all resize-none text-sm sm:text-base"
                   />
+                </div>
+
+                {/* Security Verification (CAPTCHA) */}
+                <div>
+                  <label
+                    htmlFor="captchaInput"
+                    className="block text-xs sm:text-sm font-medium text-gray-300 mb-1.5"
+                  >
+                    Security Verification
+                  </label>
+                  <div className="flex items-center gap-2.5 px-4 py-2.5 sm:py-3 rounded-2xl bg-white/5 border border-white/10 backdrop-blur-md focus-within:ring-2 focus-within:ring-cyber-accent transition-all">
+                    <span className="text-sm sm:text-base font-mono text-cyber-accent font-medium select-none whitespace-nowrap">
+                      {captcha.num1} {captcha.operator} {captcha.num2} =
+                    </span>
+                    <input
+                      type="text"
+                      id="captchaInput"
+                      name="captchaInput"
+                      value={captchaInput}
+                      onChange={(e) => {
+                        setCaptchaInput(e.target.value);
+                        if (captchaError) setCaptchaError('');
+                      }}
+                      placeholder="Answer"
+                      required
+                      className="w-full bg-transparent text-white placeholder:text-gray-500 focus:outline-none text-sm sm:text-base font-mono"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setCaptchaError('');
+                        generateNewCaptcha();
+                      }}
+                      className="p-1.5 rounded-lg text-gray-400 hover:text-white hover:bg-white/10 transition-colors focus:outline-none focus:ring-2 focus:ring-cyber-accent shrink-0"
+                      aria-label="Refresh security verification question"
+                      title="Refresh question"
+                    >
+                      <svg
+                        className="w-4 h-4"
+                        fill="none"
+                        stroke="currentColor"
+                        viewBox="0 0 24 24"
+                      >
+                        <path
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          strokeWidth={2}
+                          d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"
+                        />
+                      </svg>
+                    </button>
+                  </div>
+                  {captchaError && (
+                    <div className="mt-1.5 text-xs sm:text-sm text-red-400 font-medium">
+                      {captchaError}
+                    </div>
+                  )}
                 </div>
 
                 {submitStatus === 'success' && (
