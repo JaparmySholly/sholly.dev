@@ -152,7 +152,7 @@ export default function ContactSection() {
             <div className="space-y-2.5 pt-2">
               <a
                 href={PROFILE.pgpKeyPath}
-                download="japarmy-sholly-pgp-public-key.asc"
+                download="pamilerin-ajagbe-pgp-public-key.asc"
                 className="w-full inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-full text-xs font-semibold text-white bg-white/[0.05] hover:bg-white/[0.1] border border-white/15 transition-colors"
               >
                 <KeyRound className="w-3.5 h-3.5 text-brand-violet" />
@@ -160,7 +160,7 @@ export default function ContactSection() {
               </a>
               <a
                 href={PROFILE.resumePath}
-                download="Japarmy_Sholly_Resume.pdf"
+                download="Pamilerin_Ajagbe_Resume.pdf"
                 className="w-full inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-full text-xs font-medium text-zinc-300 hover:text-white border border-white/10 hover:border-white/20 transition-colors"
               >
                 <Download className="w-3.5 h-3.5" />

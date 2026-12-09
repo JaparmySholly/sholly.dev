@@ -11,7 +11,7 @@ export function BrandMark({ className = 'h-8 w-auto' }: { className?: string }) 
   return (
     <img
       src={theme === 'dark' ? '/logo-mark.png' : '/logo-mark-dark.png'}
-      alt="Japarmy Sholly Logo"
+      alt="Pamilerin Ajagbe Logo"
       className={`${className} object-contain select-none`}
     />
   );
@@ -33,7 +33,7 @@ export default function Navbar() {
     <header className="sticky top-0 z-50 w-full bg-[#FAF9FC]/90 dark:bg-[#0B0B0F]/85 backdrop-blur-xl border-b border-[#E9E4EF] dark:border-[#26262E] transition-colors">
       <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 h-20 flex items-center justify-between gap-4">
         {/* Left: Official Transparent Brand Logo */}
-        <Link to="/" className="flex items-center gap-2.5 group shrink-0" aria-label="Japarmy Sholly Home">
+        <Link to="/" className="flex items-center gap-2.5 group shrink-0" aria-label="Pamilerin Ajagbe Home">
           <BrandMark className="h-7 sm:h-8 w-auto transition-transform duration-300 group-hover:scale-105" />
           <span className="text-sm font-semibold tracking-tight text-[#19151F] dark:text-white/90 hidden sm:inline">
             {PROFILE.shortName}

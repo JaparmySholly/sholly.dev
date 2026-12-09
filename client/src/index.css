@@ -126,6 +126,15 @@ html.dark .surface-card-purple {
   -webkit-mask-image: radial-gradient(ellipse 72% 84% at 50% 44%, black 58%, transparent 100%);
 }
 
+/* Hide scrollbars cleanly on mobile horizontal carousels */
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
 /* ============================================================================
    Light-Mode Semantic Overrides for Shared Utility Classes
    Ensures high contrast across all sections, modals, forms & admin dashboard

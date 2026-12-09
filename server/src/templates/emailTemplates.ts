@@ -19,7 +19,10 @@ export function resolvePublicAssetUrl(
   if (/^https?:\/\//i.test(trimmed)) return trimmed;
   const base = appUrl.replace(/\/$/, '');
   const normalizedPath = trimmed.startsWith('/') ? trimmed : `/${trimmed}`;
-  return `${base}${normalizedPath}`;
+  const routedPath = normalizedPath.startsWith('/uploads/')
+    ? `/api${normalizedPath}`
+    : normalizedPath;
+  return `${base}${routedPath}`;
 }
 
 interface EmailWrapperProps {
@@ -76,10 +79,10 @@ export function generateEmailWrapper({
           <tr>
             <td align="center" style="padding:28px 32px 20px 32px;background-color:#FFFFFF;border-bottom:1px solid #F0F0F4;">
               <a href="${escapeHtml(safeBase)}" target="_blank" rel="noopener noreferrer" style="text-decoration:none;color:#171717;">
-                <img src="${logoUrl}" alt="Japarmy Sholly" width="148" style="display:block;margin:0 auto;max-width:148px;height:auto;border:0;font-size:18px;font-weight:700;color:#171717;letter-spacing:0.5px;" />
+                <img src="${logoUrl}" alt="Pamilerin Ajagbe" width="148" style="display:block;margin:0 auto;max-width:148px;height:auto;border:0;font-size:18px;font-weight:700;color:#171717;letter-spacing:0.5px;" />
               </a>
               <p style="margin:10px 0 0 0;font-size:11px;font-weight:700;letter-spacing:1.6px;text-transform:uppercase;color:#873EFF;">
-                Insights by Japarmy Sholly
+                Insights by Pamilerin Ajagbe
               </p>
             </td>
           </tr>
@@ -99,7 +102,7 @@ export function generateEmailWrapper({
                 `<p style="margin:0 0 6px 0;color:#666666;">Sent from <a href="${escapeHtml(safeBase)}" target="_blank" rel="noopener noreferrer" style="color:#873EFF;text-decoration:underline;">japarmysholly.dev</a></p>`
               }
               <p style="margin:6px 0 0 0;font-size:11px;color:#888888;">
-                &copy; ${new Date().getFullYear()} Japarmy Sholly &bull; Cybersecurity Engineer &amp; Software Developer
+                &copy; ${new Date().getFullYear()} Pamilerin Ajagbe &bull; Cybersecurity Engineer &amp; Software Developer
               </p>
             </td>
           </tr>
@@ -156,7 +159,7 @@ export function generateSubscriptionConfirmationEmail(params: {
     </h1>
     <p style="margin:0 0 16px 0;font-size:15px;line-height:1.65;color:#404040;">Hi,</p>
     <p style="margin:0 0 16px 0;font-size:15px;line-height:1.65;color:#404040;">
-      Thank you for signing up for <strong style="color:#171717;">Insights by Japarmy Sholly</strong>. To confirm that this email address belongs to you, please click the button below.
+      Thank you for signing up for <strong style="color:#171717;">Insights by Pamilerin Ajagbe</strong>. To confirm that this email address belongs to you, please click the button below.
     </p>
     ${renderPrimaryCtaButton('Confirm Subscription', params.confirmUrl)}
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#F8F8FA;border:1px solid #EAEAEA;border-radius:12px;margin:20px 0 0 0;">
@@ -173,7 +176,7 @@ export function generateSubscriptionConfirmationEmail(params: {
   `;
 
   const html = generateEmailWrapper({
-    title: 'Confirm Your Subscription — Insights by Japarmy Sholly',
+    title: 'Confirm Your Subscription — Insights by Pamilerin Ajagbe',
     preheader: 'Please confirm your email address to receive new technical articles.',
     contentHtml,
     footerHtml: `<p style="margin:0;color:#666666;">You requested a newsletter subscription at <a href="${safeAppUrl}" style="color:#873EFF;text-decoration:underline;">japarmysholly.dev</a>.</p>`,
@@ -181,11 +184,11 @@ export function generateSubscriptionConfirmationEmail(params: {
   });
 
   const text = [
-    'Confirm Your Subscription — Insights by Japarmy Sholly',
+    'Confirm Your Subscription — Insights by Pamilerin Ajagbe',
     '',
     'Hi,',
     '',
-    'Thank you for signing up for Insights by Japarmy Sholly.',
+    'Thank you for signing up for Insights by Pamilerin Ajagbe.',
     'Please confirm your email address by opening the link below:',
     '',
     params.confirmUrl,
@@ -193,7 +196,7 @@ export function generateSubscriptionConfirmationEmail(params: {
     `This link expires in ${params.expiresHours} hours.`,
     'If you did not request this subscription, you can safely ignore this email.',
     '',
-    `— Japarmy Sholly (${params.appUrl})`,
+    `— Pamilerin Ajagbe (${params.appUrl})`,
   ].join('\n');
 
   return { html, text };
@@ -204,7 +207,7 @@ export function generateWelcomeEmail(appUrl: string, unsubscribeUrl?: string): R
   const safeAppUrl = escapeHtml(appUrl);
   const contentHtml = `
     <h1 style="margin:0 0 16px 0;font-size:22px;font-weight:700;line-height:1.3;color:#171717;text-align:center;">
-      Welcome to Insights by Japarmy Sholly
+      Welcome to Insights by Pamilerin Ajagbe
     </h1>
     <p style="margin:0 0 14px 0;font-size:15px;line-height:1.65;color:#404040;">Hi,</p>
     <p style="margin:0 0 16px 0;font-size:15px;line-height:1.65;color:#404040;">
@@ -227,7 +230,7 @@ export function generateWelcomeEmail(appUrl: string, unsubscribeUrl?: string): R
     ${renderPrimaryCtaButton('Read My Insights', `${appUrl}/blog`)}
     ${renderSecondaryCtaButton('Visit Portfolio', appUrl)}
     <p style="margin:24px 0 0 0;font-size:14px;line-height:1.6;color:#666666;">
-      &mdash; <strong style="color:#171717;">Japarmy Sholly</strong><br />
+      &mdash; <strong style="color:#171717;">Pamilerin Ajagbe</strong><br />
       Cybersecurity Engineer &bull; Software Developer
     </p>
   `;
@@ -242,7 +245,7 @@ export function generateWelcomeEmail(appUrl: string, unsubscribeUrl?: string): R
   `;
 
   const html = generateEmailWrapper({
-    title: 'Welcome to Insights by Japarmy Sholly',
+    title: 'Welcome to Insights by Pamilerin Ajagbe',
     preheader: "Your subscription is confirmed. You'll be notified whenever I publish new technical insights.",
     contentHtml,
     footerHtml,
@@ -250,7 +253,7 @@ export function generateWelcomeEmail(appUrl: string, unsubscribeUrl?: string): R
   });
 
   const text = [
-    'Welcome to Insights by Japarmy Sholly',
+    'Welcome to Insights by Pamilerin Ajagbe',
     '',
     'Hi,',
     '',
@@ -266,7 +269,7 @@ export function generateWelcomeEmail(appUrl: string, unsubscribeUrl?: string): R
     `Read My Insights: ${appUrl}/blog`,
     `Visit Portfolio: ${appUrl}`,
     '',
-    '— Japarmy Sholly',
+    '— Pamilerin Ajagbe',
     'Cybersecurity Engineer • Software Developer',
     '',
     unsubscribeUrl ? `Unsubscribe at any time: ${unsubscribeUrl}` : '',
@@ -327,7 +330,7 @@ export function generateNewsletterArticleEmail(params: {
     </table>
     ${renderPrimaryCtaButton('Read Full Article', params.articleUrl)}
     <p style="margin:18px 0 0 0;font-size:14px;line-height:1.6;color:#666666;">
-      &mdash; <strong style="color:#171717;">Japarmy Sholly</strong><br />
+      &mdash; <strong style="color:#171717;">Pamilerin Ajagbe</strong><br />
       Cybersecurity Engineer &bull; Software Developer
     </p>
   `;
@@ -352,7 +355,7 @@ export function generateNewsletterArticleEmail(params: {
     '',
     `Read Full Article: ${params.articleUrl}`,
     '',
-    '— Japarmy Sholly',
+    '— Pamilerin Ajagbe',
     `Portfolio: ${params.appUrl}`,
     '',
     `Unsubscribe: ${params.unsubscribeUrl}`,
@@ -406,7 +409,7 @@ export function generateManualCampaignEmail(params: {
     ${paragraphsHtml}
     ${ctaHtml}
     <p style="margin:24px 0 0 0;font-size:14px;line-height:1.6;color:#666666;">
-      &mdash; <strong style="color:#171717;">Japarmy Sholly</strong><br />
+      &mdash; <strong style="color:#171717;">Pamilerin Ajagbe</strong><br />
       Cybersecurity Engineer &bull; Software Developer
     </p>
   `;
@@ -431,7 +434,7 @@ export function generateManualCampaignEmail(params: {
     '',
     params.ctaLabel && params.ctaUrl ? `${params.ctaLabel}: ${params.ctaUrl}` : '',
     '',
-    '— Japarmy Sholly',
+    '— Pamilerin Ajagbe',
     `Portfolio: ${params.appUrl}`,
     '',
     `Unsubscribe: ${params.unsubscribeUrl}`,
@@ -453,7 +456,7 @@ export function generateUnsubscribeConfirmationEmail(params: {
     </h1>
     <p style="margin:0 0 14px 0;font-size:15px;line-height:1.65;color:#404040;">Hi,</p>
     <p style="margin:0 0 16px 0;font-size:15px;line-height:1.65;color:#404040;">
-      This confirms that your email address has been removed from <strong style="color:#171717;">Insights by Japarmy Sholly</strong>. You will no longer receive newsletter notifications.
+      This confirms that your email address has been removed from <strong style="color:#171717;">Insights by Pamilerin Ajagbe</strong>. You will no longer receive newsletter notifications.
     </p>
     <p style="margin:0 0 20px 0;font-size:15px;line-height:1.65;color:#404040;">
       If you ever want to rejoin in the future, you can subscribe again at any time from my website.
@@ -462,24 +465,24 @@ export function generateUnsubscribeConfirmationEmail(params: {
   `;
 
   const html = generateEmailWrapper({
-    title: 'Unsubscribed — Insights by Japarmy Sholly',
-    preheader: 'You have been unsubscribed from Insights by Japarmy Sholly.',
+    title: 'Unsubscribed — Insights by Pamilerin Ajagbe',
+    preheader: 'You have been unsubscribed from Insights by Pamilerin Ajagbe.',
     contentHtml,
     footerHtml: `<p style="margin:0;color:#666666;">Sent from <a href="${safeAppUrl}" style="color:#873EFF;text-decoration:underline;">japarmysholly.dev</a></p>`,
     appUrl: params.appUrl,
   });
 
   const text = [
-    "You've Been Unsubscribed — Insights by Japarmy Sholly",
+    "You've Been Unsubscribed — Insights by Pamilerin Ajagbe",
     '',
     'Hi,',
     '',
-    'This confirms that your email address has been removed from Insights by Japarmy Sholly.',
+    'This confirms that your email address has been removed from Insights by Pamilerin Ajagbe.',
     'You will no longer receive newsletter notifications.',
     '',
     `If you ever change your mind, you can resubscribe anytime at ${params.appUrl}`,
     '',
-    '— Japarmy Sholly',
+    '— Pamilerin Ajagbe',
   ].join('\n');
 
   return { html, text };
@@ -575,14 +578,14 @@ export function generateSmtpVerificationEmail(params: {
   `;
 
   const html = generateEmailWrapper({
-    title: 'SMTP Delivery Verified — Japarmy Sholly',
+    title: 'SMTP Delivery Verified — Pamilerin Ajagbe',
     preheader: `Verified SMTP delivery via ${params.smtpHost}:${params.smtpPort}.`,
     contentHtml,
     appUrl: params.appUrl,
   });
 
   const text = [
-    'SMTP Delivery Verified — Japarmy Sholly',
+    'SMTP Delivery Verified — Pamilerin Ajagbe',
     '',
     `SMTP Server: ${params.smtpHost}:${params.smtpPort} (SSL/TLS)`,
     'Template Theme: White Background (Email-Safe Table HTML)',

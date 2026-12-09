@@ -30,17 +30,17 @@ export function createApp() {
   app.use(express.urlencoded({ extended: false, limit: '1mb' }));
   app.use('/api', corsMiddleware, generalLimiter);
 
-  // Serve validated local uploads (testimonials & migrated/uploaded blog media) from persistent UPLOAD_DIR
-  app.use(
-    '/uploads',
-    express.static(env.uploadDir, {
-      setHeaders: (res) => {
-        res.setHeader('X-Content-Type-Options', 'nosniff');
-        res.setHeader('Content-Disposition', 'inline');
-        res.setHeader('Cache-Control', 'public, max-age=86400');
-      },
-    })
-  );
+  // Serve validated local uploads from persistent UPLOAD_DIR on BOTH /uploads (local/legacy)
+  // and /api/uploads (Namecheap Stellar Plus Passenger mount at /api)
+  const uploadsStatic = express.static(env.uploadDir, {
+    setHeaders: (res) => {
+      res.setHeader('X-Content-Type-Options', 'nosniff');
+      res.setHeader('Content-Disposition', 'inline');
+      res.setHeader('Cache-Control', 'public, max-age=86400');
+    },
+  });
+  app.use('/uploads', uploadsStatic);
+  app.use('/api/uploads', uploadsStatic);
 
   // REST API routes
   app.use('/api', apiRoutes);

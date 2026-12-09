@@ -102,10 +102,14 @@ describe('Blog Image Upload Validation & Security', () => {
       assert.match(uploaded.url, /^\/uploads\/blog\/blog-[a-f0-9-]+\.png$/);
       assert.equal(uploaded.mimeType, 'image/png');
 
-      // 4. Verify publicly accessible URL returns 200 with nosniff header
+      // 4. Verify publicly accessible URL returns 200 on BOTH /uploads/... and /api/uploads/... (Passenger mount)
       const imgGet = await fetch(`${base}${uploaded.url}`);
       assert.equal(imgGet.status, 200);
       assert.equal(imgGet.headers.get('x-content-type-options'), 'nosniff');
+
+      const apiImgGet = await fetch(`${base}/api${uploaded.url}`);
+      assert.equal(apiImgGet.status, 200);
+      assert.equal(apiImgGet.headers.get('x-content-type-options'), 'nosniff');
 
       // 5. Verify DELETE /api/blog/:id requires auth (401) and CSRF (403)
       const unauthDel = await fetch(`${base}/api/blog/nonexistent-id`, {

@@ -187,7 +187,7 @@ export default function Hero() {
           >
             <img
               src="/sholly-cutout.png"
-              alt="Japarmy Sholly — Cybersecurity Engineer and Software Developer"
+              alt="Pamilerin Ajagbe — Cybersecurity Engineer and Software Developer"
               className="w-auto h-[340px] sm:h-[400px] lg:h-[470px] max-w-full object-contain object-bottom block select-none drop-shadow-[0_14px_30px_rgba(135,62,255,0.18)] dark:drop-shadow-[0_12px_36px_rgba(0,0,0,0.45)]"
             />
           </motion.div>
@@ -252,8 +252,8 @@ export default function Hero() {
             <div className="mt-8 lg:mt-auto lg:pl-8 text-left">
               <p className="text-4xl sm:text-5xl lg:text-[3.4rem] font-semibold leading-[1.08] tracking-tight text-white">
                 <span className="block text-zinc-200">I am</span>
-                <span className="block">Japarmy</span>
-                <span className="block">Sholly</span>
+                <span className="block">Pamilerin</span>
+                <span className="block">Ajagbe</span>
               </p>
             </div>
           </motion.div>

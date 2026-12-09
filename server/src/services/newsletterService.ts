@@ -146,9 +146,9 @@ export async function subscribeEmail(
   });
 
   const result = await dispatchEmail({
-    from: `Insights by JaparmySholly <${env.newsletterFromEmail}>`,
+    from: `Insights by Pamilerin Ajagbe <${env.newsletterFromEmail}>`,
     to: email,
-    subject: 'Confirm your subscription to Insights by Japarmy Sholly',
+    subject: 'Confirm your subscription to Insights by Pamilerin Ajagbe',
     html: rendered.html,
     text: rendered.text,
   });
@@ -223,9 +223,9 @@ export async function confirmSubscriptionByToken(
   const welcome = generateWelcomeEmail(env.appUrl, unsub.webUrl);
 
   const welcomeRes = await dispatchEmail({
-    from: `Insights by JaparmySholly <${env.newsletterFromEmail}>`,
+    from: `Insights by Pamilerin Ajagbe <${env.newsletterFromEmail}>`,
     to: updated.email,
-    subject: 'Welcome to Insights by Japarmy Sholly',
+    subject: 'Welcome to Insights by Pamilerin Ajagbe',
     html: welcome.html,
     text: welcome.text,
     headers: unsub.headers,
@@ -238,7 +238,7 @@ export async function confirmSubscriptionByToken(
   return {
     success: true,
     code: 'confirmed',
-    message: 'Your subscription is confirmed! Welcome to Insights by Japarmy Sholly.',
+    message: 'Your subscription is confirmed! Welcome to Insights by Pamilerin Ajagbe.',
   };
 }
 
@@ -295,9 +295,9 @@ export async function unsubscribeByIdentifier(
 
   const rendered = generateUnsubscribeConfirmationEmail({ appUrl: env.appUrl });
   const confRes = await dispatchEmail({
-    from: `Insights by JaparmySholly <${env.newsletterFromEmail}>`,
+    from: `Insights by Pamilerin Ajagbe <${env.newsletterFromEmail}>`,
     to: existing.email,
-    subject: 'You have been unsubscribed — Insights by Japarmy Sholly',
+    subject: 'You have been unsubscribed — Insights by Pamilerin Ajagbe',
     html: rendered.html,
     text: rendered.text,
   });
@@ -393,7 +393,7 @@ export async function enqueueBlogPostCampaign(
         blogPostId: post.id,
         type: 'blog_post',
         title: post.title,
-        subject: `Insights by JaparmySholly: ${post.title}`,
+        subject: `Insights by Pamilerin Ajagbe: ${post.title}`,
         previewText: post.excerpt.slice(0, 480),
         status: recipients.length > 0 ? 'queued' : 'completed',
         totalRecipients: recipients.length,
@@ -699,7 +699,7 @@ export async function processNewsletterQueue(
     const campaignData = delivery.campaign || {
       type: 'blog_post',
       title: delivery.blogPost?.title || 'New Article',
-      subject: `Insights by JaparmySholly: ${delivery.blogPost?.title || 'New Article'}`,
+      subject: `Insights by Pamilerin Ajagbe: ${delivery.blogPost?.title || 'New Article'}`,
       previewText: delivery.blogPost?.excerpt || null,
       textContent: null,
       blogPost: delivery.blogPost,
@@ -709,7 +709,7 @@ export async function processNewsletterQueue(
     const rendered = renderCampaignEmailForSubscriber(campaignData, unsub.webUrl);
 
     const result = await dispatchEmail({
-      from: `Insights by JaparmySholly <${env.newsletterFromEmail}>`,
+      from: `Insights by Pamilerin Ajagbe <${env.newsletterFromEmail}>`,
       to: delivery.subscriber.email,
       subject: campaignData.subject,
       html: rendered.html,
@@ -897,7 +897,7 @@ export async function sendTestCampaignEmail(
   }
 
   const res = await dispatchEmail({
-    from: `Insights by JaparmySholly <${env.newsletterFromEmail}>`,
+    from: `Insights by Pamilerin Ajagbe <${env.newsletterFromEmail}>`,
     to: normalizeEmail(toEmail),
     subject: `[TEST] ${preview.subject}`,
     html: preview.html,

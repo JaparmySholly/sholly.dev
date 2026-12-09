@@ -45,10 +45,10 @@ export default function Footer() {
         <div className="grid grid-cols-1 md:grid-cols-12 gap-10 items-start">
           {/* Col 1: Official Full Transparent Logo + Tagline + Copyright */}
           <div className="md:col-span-4 space-y-4">
-            <Link to="/" className="inline-block group" aria-label="Japarmy Sholly Home">
+            <Link to="/" className="inline-block group" aria-label="Pamilerin Ajagbe Home">
               <img
                 src={theme === 'dark' ? '/logo-full.png' : '/logo-full-dark.png'}
-                alt="Japarmy Sholly"
+                alt="Pamilerin Ajagbe"
                 className="h-14 w-auto object-contain select-none transition-opacity group-hover:opacity-90"
               />
             </Link>

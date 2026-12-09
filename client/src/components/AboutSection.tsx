@@ -21,13 +21,13 @@ export default function AboutSection() {
               <h2 className="text-2xl sm:text-3xl font-semibold tracking-tight text-white">
                 About Me
               </h2>
-              <p className="text-sm sm:text-[15px] text-zinc-400 leading-relaxed">
+              <p className="text-sm sm:text-[15px] text-zinc-400 leading-[1.78] text-left sm:text-justify sm:hyphens-auto">
                 {PROFILE.aboutBio}
               </p>
               <div className="pt-2 flex flex-wrap items-center gap-3">
                 <a
                   href={PROFILE.resumePath}
-                  download="Japarmy_Sholly_Resume.pdf"
+                  download="Pamilerin_Ajagbe_Resume.pdf"
                   className="inline-flex items-center gap-2 px-4 py-2 rounded-full text-xs font-medium text-white bg-white/5 hover:bg-white/10 border border-white/10 transition-colors"
                 >
                   <Download className="w-3.5 h-3.5 text-brand-violet" />

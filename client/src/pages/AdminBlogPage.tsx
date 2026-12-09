@@ -700,7 +700,7 @@ export default function AdminBlogPage() {
           <div className="flex flex-col items-center text-center space-y-3">
             <img
               src={theme === 'dark' ? '/logo-full.png' : '/logo-full-dark.png'}
-              alt="Japarmy Sholly"
+              alt="Pamilerin Ajagbe"
               className="h-14 w-auto object-contain select-none"
             />
             <div className="inline-flex items-center gap-1.5 text-brand-violet text-[11px] font-mono">

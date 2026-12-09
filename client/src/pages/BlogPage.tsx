@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Search } from 'lucide-react';
-import { fetchBlogCategories, fetchPublishedPosts, resolveAssetUrl } from '../lib/api';
+import { fetchBlogCategories, fetchPublishedPosts } from '../lib/api';
+import BlogCoverImage from '../components/BlogCoverImage';
 import type { BlogPost } from '../types';
 
 export default function BlogPage() {
@@ -105,21 +106,12 @@ export default function BlogPage() {
                 to={`/blog/${post.slug}`}
                 className="group surface-deep rounded-3xl overflow-hidden flex flex-col hover:border-brand-purple/40 transition-all"
               >
-                {post.cover_image ? (
-                  <div className="h-48 w-full overflow-hidden border-b border-white/[0.06]">
-                    <img
-                      src={resolveAssetUrl(post.cover_image) || ''}
-                      alt={post.title}
-                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                    />
-                  </div>
-                ) : (
-                  <div className="h-48 w-full bg-gradient-to-br from-brand-purple/20 via-obsidian-850 to-obsidian-950 border-b border-white/[0.06] flex items-center justify-center">
-                    <span className="px-3 py-1 rounded-full text-[11px] font-mono text-brand-violet bg-brand-purple/15 border border-brand-purple/30">
-                      {post.category}
-                    </span>
-                  </div>
-                )}
+                <BlogCoverImage
+                  src={post.cover_image}
+                  alt={post.title}
+                  category={post.category}
+                  className="aspect-[16/10] w-full"
+                />
 
                 <div className="p-6 flex flex-col flex-1 justify-between">
                   <div>

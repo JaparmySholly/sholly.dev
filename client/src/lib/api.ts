@@ -19,8 +19,13 @@ const API_BASE = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/$/, '');
 
 export function resolveAssetUrl(url: string | null | undefined): string | null {
   if (!url) return null;
-  if (/^https?:\/\//i.test(url)) return url;
-  return `${API_BASE}${url.startsWith('/') ? url : `/${url}`}`;
+  const trimmed = url.trim();
+  if (!trimmed) return null;
+  if (/^https?:\/\//i.test(trimmed)) return trimmed;
+  const normalized = trimmed.startsWith('/') ? trimmed : `/${trimmed}`;
+  // Route /uploads/* through /api/uploads/* so Namecheap Passenger (/api mount) and Vite dev proxy both serve persistent UPLOAD_DIR reliably
+  const routed = normalized.startsWith('/uploads/') ? `/api${normalized}` : normalized;
+  return `${API_BASE}${routed}`;
 }
 
 export class ApiError extends Error {
