@@ -223,13 +223,18 @@ jobs:
             fi
 
             # Activate Namecheap CloudLinux Node.js virtual environment
+            # Temporarily disable nounset (-u) while sourcing CloudLinux's activate script
+            # because it references unset variables such as CL_VIRTUAL_ENV / PS1.
             VENV_ACTIVATE=$(ls -1 /home/bnbglkxq/nodevenv/portfolio-api/*/bin/activate 2>/dev/null | sort -V | tail -n 1 || true)
             if [ -z "$VENV_ACTIVATE" ]; then
               echo "ERROR: Could not find Namecheap Node.js virtualenv under /home/bnbglkxq/nodevenv/portfolio-api/"
               exit 1
             fi
+            set +u
             # shellcheck disable=SC1090
             source "$VENV_ACTIVATE"
+            set -u
+            echo "Activated Node.js virtualenv: $(which node) ($(node -v))"
 
             if [ "$RUN_NPM_INSTALL" = "true" ]; then
               echo "Installing production dependencies (preserving CloudLinux node_modules symlink) & generating Linux x64 Prisma client..."
