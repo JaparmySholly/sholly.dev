@@ -99,7 +99,7 @@ jobs:
             DISPLAY=:0 SSH_ASKPASS="$ASKPASS_FILE" SSH_ASKPASS_REQUIRE=force ssh-add "$KEY_FILE" </dev/null
             rm -f "$ASKPASS_FILE"
           else
-            ssh-add "$KEY_FILE" </dev/null
+            SSH_ASKPASS_REQUIRE=never ssh-add "$KEY_FILE" </dev/null
           fi
           rm -f "$KEY_FILE"
 
