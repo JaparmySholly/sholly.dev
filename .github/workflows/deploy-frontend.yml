@@ -72,17 +72,78 @@ jobs:
           mkdir -p ~/.ssh
           chmod 700 ~/.ssh
 
+          if [ -z "${SSH_PRIVATE_KEY:-}" ]; then
+            echo "::error::GitHub secret NAMECHEAP_SSH_PRIVATE_KEY is empty or not set."
+            exit 1
+          fi
+
           # Start ssh-agent and persist socket/PID for subsequent steps
           eval "$(ssh-agent -s)"
           echo "SSH_AUTH_SOCK=${SSH_AUTH_SOCK}" >> "$GITHUB_ENV"
           echo "SSH_AGENT_PID=${SSH_AGENT_PID}" >> "$GITHUB_ENV"
 
-          # Normalize line endings and load key (supports passphrase-protected RSA 4096 & Ed25519)
+          # Normalize line endings, strip accidental leading/trailing spaces & blank lines,
+          # and ensure a single trailing newline (never printing any key material)
           KEY_FILE=$(mktemp ~/.ssh/id_deploy.XXXXXX)
           chmod 600 "$KEY_FILE"
-          printf '%s\n' "$SSH_PRIVATE_KEY" | tr -d '\r' > "$KEY_FILE"
+          trap 'rm -f "$KEY_FILE" "${ASKPASS_FILE:-}"' EXIT
 
+          python3 - "$KEY_FILE" << 'PYEOF'
+          import os, sys
+
+          out_path = sys.argv[1]
+          raw = os.environ.get("SSH_PRIVATE_KEY", "")
+          # Strip BOM and normalize CRLF/CR to LF
+          raw = raw.lstrip("\ufeff").replace("\r\n", "\n").replace("\r", "\n")
+          lines = [ln.strip() for ln in raw.split("\n") if ln.strip()]
+
+          if not lines:
+              print("::error::NAMECHEAP_SSH_PRIVATE_KEY contains no usable lines.")
+              sys.exit(1)
+
+          first_line = lines[0]
+          last_line = lines[-1]
+          is_encrypted_pem = any("ENCRYPTED" in ln for ln in lines[:5])
+
+          print(f"SSH key diagnostics (safe metadata only): lines={len(lines)}, encrypted_pem_header={is_encrypted_pem}")
+
+          if first_line.startswith(("ssh-rsa ", "ssh-ed25519 ", "ecdsa-sha2-")):
+              print("::error::NAMECHEAP_SSH_PRIVATE_KEY appears to be a PUBLIC key, not a PRIVATE key.")
+              sys.exit(1)
+
+          if first_line.startswith("PuTTY-User-Key-File"):
+              print("::error::NAMECHEAP_SSH_PRIVATE_KEY is in PuTTY (.ppk) format. Export it as OpenSSH/PEM private key format.")
+              sys.exit(1)
+
+          if not (first_line.startswith("-----BEGIN ") and first_line.endswith("PRIVATE KEY-----")):
+              print("::error::NAMECHEAP_SSH_PRIVATE_KEY is missing a valid '-----BEGIN ... PRIVATE KEY-----' header.")
+              sys.exit(1)
+
+          if not (last_line.startswith("-----END ") and last_line.endswith("PRIVATE KEY-----")):
+              print("::error::NAMECHEAP_SSH_PRIVATE_KEY is missing a valid '-----END ... PRIVATE KEY-----' footer (possible truncation or single-line paste).")
+              sys.exit(1)
+
+          if len(lines) < 5:
+              print("::error::NAMECHEAP_SSH_PRIVATE_KEY has too few lines (likely pasted on a single line without newlines).")
+              sys.exit(1)
+
+          normalized = "\n".join(lines) + "\n"
+          if not normalized.isascii():
+              print("::error::NAMECHEAP_SSH_PRIVATE_KEY contains non-ASCII characters (possible copy/paste corruption).")
+              sys.exit(1)
+
+          with open(out_path, "w", encoding="ascii", newline="\n") as f:
+              f.write(normalized)
+          PYEOF
+
+          chmod 600 "$KEY_FILE"
+
+          # Safely validate key before adding to ssh-agent (never prints key contents)
           if [ -n "${SSH_PASSPHRASE:-}" ]; then
+            ssh-keygen -y -P "$SSH_PASSPHRASE" -f "$KEY_FILE" >/dev/null || {
+              echo "::error::SSH private key validation failed with NAMECHEAP_SSH_PASSPHRASE. Verify key integrity and passphrase."
+              exit 1
+            }
             ASKPASS_FILE=$(mktemp ~/.ssh/askpass.XXXXXX)
             chmod 700 "$ASKPASS_FILE"
             cat << 'ASKPASS_EOF' > "$ASKPASS_FILE"
@@ -92,6 +153,10 @@ jobs:
             DISPLAY=:0 SSH_ASKPASS="$ASKPASS_FILE" SSH_ASKPASS_REQUIRE=force ssh-add "$KEY_FILE" </dev/null
             rm -f "$ASKPASS_FILE"
           else
+            ssh-keygen -y -P "" -f "$KEY_FILE" >/dev/null || {
+              echo "::error::SSH private key validation failed without a passphrase. The key may be encrypted (requiring NAMECHEAP_SSH_PASSPHRASE) or corrupted/truncated in GitHub Secrets."
+              exit 1
+            }
             SSH_ASKPASS_REQUIRE=never ssh-add "$KEY_FILE" </dev/null
           fi
           rm -f "$KEY_FILE"
