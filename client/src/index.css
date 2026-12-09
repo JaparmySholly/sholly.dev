@@ -1,0 +1,231 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ============================================================================
+   Design Tokens — Light Mode (Default) & Dark Mode (.dark)
+   ============================================================================ */
+:root {
+  --bg-main: #f5f3f8;
+  --bg-main-rgb: 245 243 248;
+  --bg-secondary: #efebf5;
+  --bg-secondary-rgb: 239 235 245;
+  --bg-card: #ffffff;
+  --bg-card-rgb: 255 255 255;
+  --bg-elevated: #f3eff8;
+  --bg-elevated-rgb: 243 239 248;
+  --text-primary: #19151f;
+  --text-secondary: #686272;
+  --text-muted: #7c7587;
+  --border-subtle: #e9e4ef;
+  --border-subtle-rgb: 233 228 239;
+  --border-strong: #d9d1e4;
+  --accent-purple: #873eff;
+  --accent-peach: #ffa477;
+  --shadow-card: 0 10px 30px rgba(25, 21, 31, 0.06);
+  --shadow-deep: 0 18px 48px rgba(25, 21, 31, 0.08);
+}
+
+html.dark {
+  --bg-main: #0b0b0f;
+  --bg-main-rgb: 11 11 15;
+  --bg-secondary: #111116;
+  --bg-secondary-rgb: 17 17 22;
+  --bg-card: #15151c;
+  --bg-card-rgb: 21 21 28;
+  --bg-elevated: #1b1b24;
+  --bg-elevated-rgb: 27 27 36;
+  --text-primary: #ffffff;
+  --text-secondary: #a1a1aa;
+  --text-muted: #71717a;
+  --border-subtle: #26262e;
+  --border-subtle-rgb: 38 38 46;
+  --border-strong: #32323d;
+  --accent-purple: #873eff;
+  --accent-peach: #ffa477;
+  --shadow-card: 0 12px 36px rgba(0, 0, 0, 0.35);
+  --shadow-deep: 0 24px 80px rgba(0, 0, 0, 0.55);
+}
+
+@layer base {
+  html {
+    background-color: var(--bg-main);
+    color: var(--text-primary);
+    scroll-behavior: smooth;
+  }
+
+  body {
+    overflow-x: hidden;
+    background-color: var(--bg-main);
+    color: var(--text-primary);
+    font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+    transition: background-color 0.2s ease, color 0.2s ease;
+  }
+}
+
+/* Signature card surfaces — Warm Light (#FFFFFF cards on #F5F3F8 canvas) & Obsidian Dark */
+.surface-deep {
+  background-color: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  box-shadow: var(--shadow-deep);
+}
+
+html.dark .surface-deep {
+  background-color: #111116;
+  border-color: #26262e;
+}
+
+.surface-card {
+  background-color: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  box-shadow: var(--shadow-card);
+}
+
+html.dark .surface-card {
+  background: linear-gradient(155deg, rgba(255, 255, 255, 0.045) 0%, rgba(255, 255, 255, 0.012) 100%);
+  background-color: #15151c;
+  border-color: #26262e;
+}
+
+.surface-card-purple {
+  background:
+    radial-gradient(circle at 18% 18%, rgba(135, 62, 255, 0.14), transparent 64%),
+    linear-gradient(155deg, #ffffff 0%, #f7f3ff 100%);
+  border: 1px solid rgba(135, 62, 255, 0.30);
+  box-shadow: var(--shadow-card);
+}
+
+html.dark .surface-card-purple {
+  background:
+    radial-gradient(circle at 18% 18%, rgba(135, 62, 255, 0.28), transparent 62%),
+    linear-gradient(155deg, rgba(255, 255, 255, 0.05) 0%, rgba(255, 255, 255, 0.015) 100%);
+  background-color: #15151c;
+  border-color: rgba(135, 62, 255, 0.35);
+}
+
+/* Signature purple-to-peach CTA pill */
+.btn-template-cta {
+  background: linear-gradient(90deg, #873eff 0%, #a855f7 50%, #ffa477 100%);
+  color: #ffffff !important;
+  transition: transform 0.2s ease, box-shadow 0.25s ease, filter 0.25s ease;
+}
+
+.btn-template-cta:hover {
+  filter: brightness(1.06);
+  box-shadow: 0 8px 28px rgba(135, 62, 255, 0.32);
+  transform: translateY(-1px);
+}
+
+.btn-template-cta:active {
+  transform: translateY(0);
+}
+
+/* Smooth portrait edge blend */
+.hero-portrait-mask {
+  mask-image: radial-gradient(ellipse 72% 84% at 50% 44%, black 58%, transparent 100%);
+  -webkit-mask-image: radial-gradient(ellipse 72% 84% at 50% 44%, black 58%, transparent 100%);
+}
+
+/* ============================================================================
+   Light-Mode Semantic Overrides for Shared Utility Classes
+   Ensures high contrast across all sections, modals, forms & admin dashboard
+   while preserving white text on gradient buttons and dark badges.
+   ============================================================================ */
+html:not(.dark) .text-white:not(.btn-template-cta):not(.preserve-white) {
+  color: #19151f;
+}
+
+html:not(.dark) .btn-template-cta,
+html:not(.dark) .btn-template-cta *,
+html:not(.dark) .bg-icon-gradient,
+html:not(.dark) .bg-icon-gradient *,
+html:not(.dark) .preserve-white,
+html:not(.dark) .preserve-white * {
+  color: #ffffff;
+}
+
+html:not(.dark) .text-zinc-100,
+html:not(.dark) .text-zinc-200 {
+  color: #2c2635;
+}
+
+html:not(.dark) .text-zinc-300 {
+  color: #463f52;
+}
+
+html:not(.dark) .text-zinc-400 {
+  color: #686272;
+}
+
+html:not(.dark) .text-zinc-500 {
+  color: #7c7587;
+}
+
+html:not(.dark) .hover\:text-white:hover:not(.btn-template-cta) {
+  color: #19151f;
+}
+
+/* Borders in light mode */
+html:not(.dark) [class*='border-white'] {
+  border-color: #e9e4ef;
+}
+
+html:not(.dark) .divide-white\/\[0\.06\] > :not([hidden]) ~ :not([hidden]),
+html:not(.dark) .divide-white\/10 > :not([hidden]) ~ :not([hidden]) {
+  border-color: #e9e4ef;
+}
+
+/* Subtle translucent fills in light mode */
+html:not(.dark) .bg-white\/5,
+html:not(.dark) .bg-white\/\[0\.02\],
+html:not(.dark) .bg-white\/\[0\.03\],
+html:not(.dark) .bg-white\/\[0\.04\] {
+  background-color: #f5f3f8;
+}
+
+html:not(.dark) .hover\:bg-white\/10:hover,
+html:not(.dark) .hover\:bg-white\/\[0\.045\]:hover,
+html:not(.dark) .hover\:bg-white\/\[0\.02\]:hover {
+  background-color: #ece7f4;
+}
+
+/* Badge / status pill contrast in light mode */
+html:not(.dark) .text-emerald-300,
+html:not(.dark) .text-emerald-400 {
+  color: #047857;
+}
+
+html:not(.dark) .text-amber-300,
+html:not(.dark) .text-amber-400 {
+  color: #b45309;
+}
+
+html:not(.dark) .text-red-300,
+html:not(.dark) .text-red-400 {
+  color: #b91c1c;
+}
+
+/* Article Markdown prose in light mode */
+html:not(.dark) .prose-invert {
+  --tw-prose-body: #3f3f46;
+  --tw-prose-headings: #171717;
+  --tw-prose-lead: #52525b;
+  --tw-prose-links: #873eff;
+  --tw-prose-bold: #171717;
+  --tw-prose-counters: #666666;
+  --tw-prose-bullets: #873eff;
+  --tw-prose-hr: #eaeaea;
+  --tw-prose-quotes: #171717;
+  --tw-prose-quote-borders: #873eff;
+  --tw-prose-captions: #666666;
+  --tw-prose-code: #6d28d9;
+  --tw-prose-pre-code: #e4e4e7;
+  --tw-prose-pre-bg: #15151c;
+  --tw-prose-th-borders: #eaeaea;
+  --tw-prose-td-borders: #eaeaea;
+}
+
+/* Light mode shadow refinement */
+html:not(.dark) [class*='shadow-\[0_24px_80px'] {
+  box-shadow: 0 18px 48px rgba(17, 17, 22, 0.08);
+}

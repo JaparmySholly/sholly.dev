@@ -1,0 +1,169 @@
+generator client {
+  provider      = "prisma-client-js"
+  binaryTargets = ["native", "rhel-openssl-1.0.x", "rhel-openssl-1.1.x", "rhel-openssl-3.0.x"]
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+model BlogPost {
+  id                   String               @id @default(uuid()) @db.Char(36)
+  title                String               @db.VarChar(255)
+  slug                 String               @unique @db.VarChar(255)
+  excerpt              String               @db.Text
+  content              String               @db.LongText
+  category             String               @default("General") @db.VarChar(100)
+  coverImage           String?              @map("cover_image") @db.VarChar(1024)
+  published            Boolean              @default(false)
+  publishedAt          DateTime?            @map("published_at")
+  newsletterSent       Boolean              @default(false) @map("newsletter_sent")
+  newsletterSentAt     DateTime?            @map("newsletter_sent_at")
+  views                Int                  @default(0)
+  createdAt            DateTime             @default(now()) @map("created_at")
+  updatedAt            DateTime             @updatedAt @map("updated_at")
+  newsletterCampaign   NewsletterCampaign?
+  newsletterDeliveries NewsletterDelivery[]
+
+  @@index([published, createdAt])
+  @@index([category])
+  @@map("blog_posts")
+}
+
+model Subscriber {
+  id                    String               @id @default(uuid()) @db.Char(36)
+  email                 String               @unique @db.VarChar(255)
+  confirmed             Boolean              @default(false)
+  active                Boolean              @default(true)
+  confirmationTokenHash String?              @unique @map("confirmation_token_hash") @db.VarChar(64)
+  confirmationExpiresAt DateTime?            @map("confirmation_expires_at")
+  unsubscribeToken      String?              @unique @map("unsubscribe_token") @db.VarChar(64)
+  confirmedAt           DateTime?            @map("confirmed_at")
+  consentAt             DateTime?            @map("consent_at")
+  subscribedAt          DateTime             @default(now()) @map("subscribed_at")
+  unsubscribedAt        DateTime?            @map("unsubscribed_at")
+  createdAt             DateTime             @default(now()) @map("created_at")
+  updatedAt             DateTime             @updatedAt @map("updated_at")
+  newsletterDeliveries  NewsletterDelivery[]
+
+  @@index([active])
+  @@index([active, confirmed])
+  @@map("subscribers")
+}
+
+model NewsletterCampaign {
+  id              String               @id @default(uuid()) @db.Char(36)
+  blogPostId      String?              @unique @map("blog_post_id") @db.Char(36)
+  type            String               @default("blog_post") @db.VarChar(32)
+  title           String               @db.VarChar(255)
+  subject         String               @db.VarChar(255)
+  previewText     String?              @map("preview_text") @db.VarChar(500)
+  htmlContent     String?              @map("html_content") @db.LongText
+  textContent     String?              @map("text_content") @db.LongText
+  status          String               @default("queued") @db.VarChar(32)
+  totalRecipients Int                  @default(0) @map("total_recipients")
+  startedAt       DateTime?            @map("started_at")
+  completedAt     DateTime?            @map("completed_at")
+  createdAt       DateTime             @default(now()) @map("created_at")
+  updatedAt       DateTime             @updatedAt @map("updated_at")
+
+  blogPost   BlogPost?            @relation(fields: [blogPostId], references: [id], onDelete: SetNull)
+  deliveries NewsletterDelivery[]
+
+  @@index([status, createdAt])
+  @@map("newsletter_campaigns")
+}
+
+model NewsletterDelivery {
+  id              String              @id @default(uuid()) @db.Char(36)
+  campaignId      String?             @map("campaign_id") @db.Char(36)
+  blogPostId      String?             @map("blog_post_id") @db.Char(36)
+  subscriberId    String              @map("subscriber_id") @db.Char(36)
+  status          String              @default("pending") @db.VarChar(32)
+  attempts        Int                 @default(0)
+  maxAttempts     Int                 @default(3) @map("max_attempts")
+  nextRetryAt     DateTime?           @map("next_retry_at")
+  resendMessageId String?             @map("resend_message_id") @db.VarChar(255)
+  errorMessage    String?             @map("error_message") @db.Text
+  queuedAt        DateTime            @default(now()) @map("queued_at")
+  sentAt          DateTime?           @map("sent_at")
+  updatedAt       DateTime            @default(now()) @updatedAt @map("updated_at")
+
+  campaign   NewsletterCampaign? @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  blogPost   BlogPost?           @relation(fields: [blogPostId], references: [id], onDelete: Cascade)
+  subscriber Subscriber          @relation(fields: [subscriberId], references: [id], onDelete: Cascade)
+
+  @@unique([campaignId, subscriberId])
+  @@unique([blogPostId, subscriberId])
+  @@index([campaignId])
+  @@index([blogPostId])
+  @@index([subscriberId])
+  @@index([status, nextRetryAt])
+  @@index([status, sentAt])
+  @@map("newsletter_deliveries")
+}
+
+model ContactMessage {
+  id            String   @id @default(uuid()) @db.Char(36)
+  name          String   @db.VarChar(150)
+  email         String   @db.VarChar(255)
+  message       String   @db.Text
+  ipHash        String?  @map("ip_hash") @db.VarChar(64)
+  emailNotified Boolean  @default(false) @map("email_notified")
+  createdAt     DateTime @default(now()) @map("created_at")
+
+  @@index([createdAt])
+  @@map("contact_messages")
+}
+
+model Project {
+  id            String   @id @default(uuid()) @db.Char(36)
+  slug          String   @unique @db.VarChar(150)
+  title         String   @db.VarChar(255)
+  category      String   @default("Cybersecurity") @db.VarChar(100)
+  description   String   @db.Text
+  imageUrl      String?  @map("image_url") @db.VarChar(1024)
+  tags          Json
+  link          String   @db.VarChar(512)
+  github        String   @db.VarChar(512)
+  architecture  String   @db.Text
+  strideThreats Json     @map("stride_threats")
+  highlights    Json
+  featured      Boolean  @default(true)
+  sortOrder     Int      @default(0) @map("sort_order")
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @updatedAt @map("updated_at")
+
+  @@index([featured, sortOrder])
+  @@index([category])
+  @@map("projects")
+}
+
+enum TestimonialStatus {
+  pending
+  approved
+  rejected
+}
+
+model Testimonial {
+  id                String            @id @default(uuid()) @db.Char(36)
+  name              String            @db.VarChar(150)
+  email             String            @db.VarChar(255)
+  designation       String?           @db.VarChar(150)
+  organisation      String?           @db.VarChar(180)
+  collaborationType String?           @map("collaboration_type") @db.VarChar(100)
+  message           String            @db.Text
+  rating            Int?
+  imageUrl          String?           @map("image_url") @db.VarChar(1024)
+  status            TestimonialStatus @default(pending)
+  consentGiven      Boolean           @default(false) @map("consent_given")
+  ipHash            String?           @map("ip_hash") @db.VarChar(64)
+  createdAt         DateTime          @default(now()) @map("created_at")
+  updatedAt         DateTime          @updatedAt @map("updated_at")
+  approvedAt        DateTime?         @map("approved_at")
+
+  @@index([status, approvedAt])
+  @@index([createdAt])
+  @@map("testimonials")
+}

@@ -1,0 +1,165 @@
+name: Deploy Backend to Namecheap (Manual)
+
+on:
+  workflow_dispatch:
+    inputs:
+      run_npm_install:
+        description: 'Run npm ci --omit=dev & prisma generate in Namecheap Node.js virtualenv'
+        required: true
+        default: true
+        type: boolean
+      run_prisma_migrate:
+        description: 'Run prisma migrate deploy against production MySQL (ONLY enable when schema changed)'
+        required: true
+        default: false
+        type: boolean
+
+concurrency:
+  group: deploy-backend-production
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  build-test-and-deploy:
+    name: Build, Test & Deploy Express Backend
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: server/package-lock.json
+
+      - name: Install backend dependencies (lockfile)
+        working-directory: server
+        run: npm ci
+
+      - name: Validate Prisma schema & generate client
+        working-directory: server
+        run: |
+          npx prisma validate
+          npx prisma generate
+
+      - name: Build TypeScript backend
+        working-directory: server
+        run: npm run build
+
+      - name: Run automated backend test suite
+        working-directory: server
+        run: npm test
+
+      - name: Stage clean production runtime files
+        run: |
+          mkdir -p /tmp/backend-stage/scripts
+          cp server/app.js /tmp/backend-stage/
+          cp server/package.json /tmp/backend-stage/
+          cp server/package-lock.json /tmp/backend-stage/
+          cp server/scripts/run-prisma.mjs /tmp/backend-stage/scripts/
+          cp server/scripts/hash-admin-password.mjs /tmp/backend-stage/scripts/
+          cp -r server/dist /tmp/backend-stage/dist
+          find /tmp/backend-stage/dist -name '*.map' -delete
+          cp -r server/prisma /tmp/backend-stage/prisma
+          cp -r server/assets /tmp/backend-stage/assets
+
+      - name: Configure SSH for Namecheap Stellar Plus
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.NAMECHEAP_SSH_PRIVATE_KEY }}
+          SSH_HOST: ${{ secrets.NAMECHEAP_HOST }}
+          SSH_PORT: ${{ secrets.NAMECHEAP_SSH_PORT }}
+        run: |
+          mkdir -p ~/.ssh
+          chmod 700 ~/.ssh
+          printf '%s\n' "$SSH_PRIVATE_KEY" > ~/.ssh/id_deploy
+          chmod 600 ~/.ssh/id_deploy
+          ssh-keyscan -p "$SSH_PORT" -H "$SSH_HOST" >> ~/.ssh/known_hosts
+          chmod 644 ~/.ssh/known_hosts
+
+      - name: Sync backend runtime files to /home/bnbglkxq/portfolio-api
+        env:
+          SSH_HOST: ${{ secrets.NAMECHEAP_HOST }}
+          SSH_USER: ${{ secrets.NAMECHEAP_SSH_USER }}
+          SSH_PORT: ${{ secrets.NAMECHEAP_SSH_PORT }}
+        run: |
+          rsync -avz --delete \
+            -e "ssh -i ~/.ssh/id_deploy -p ${SSH_PORT}" \
+            --exclude='.env' \
+            --filter='P .env' \
+            --exclude='.env.*' \
+            --filter='P .env.*' \
+            --exclude='node_modules/' \
+            --filter='P node_modules/' \
+            --exclude='public/' \
+            --filter='P public/' \
+            --exclude='tmp/' \
+            --filter='P tmp/' \
+            --exclude='uploads/' \
+            --filter='P uploads/' \
+            --exclude='.htaccess' \
+            --filter='P .htaccess' \
+            --exclude='logs/' \
+            --filter='P logs/' \
+            /tmp/backend-stage/ \
+            "${SSH_USER}@${SSH_HOST}:/home/bnbglkxq/portfolio-api/"
+
+      - name: Install production deps, generate Linux Prisma engine & restart Passenger
+        env:
+          SSH_HOST: ${{ secrets.NAMECHEAP_HOST }}
+          SSH_USER: ${{ secrets.NAMECHEAP_SSH_USER }}
+          SSH_PORT: ${{ secrets.NAMECHEAP_SSH_PORT }}
+          RUN_NPM_INSTALL: ${{ inputs.run_npm_install }}
+          RUN_PRISMA_MIGRATE: ${{ inputs.run_prisma_migrate }}
+        run: |
+          ssh -i ~/.ssh/id_deploy -p "$SSH_PORT" "${SSH_USER}@${SSH_HOST}" \
+            bash -s -- "$RUN_NPM_INSTALL" "$RUN_PRISMA_MIGRATE" << 'EOF'
+            set -euo pipefail
+            RUN_NPM_INSTALL="${1:-true}"
+            RUN_PRISMA_MIGRATE="${2:-false}"
+            APP_DIR="/home/bnbglkxq/portfolio-api"
+            cd "$APP_DIR"
+
+            # Verify production .env was preserved
+            if [ ! -f "$APP_DIR/.env" ]; then
+              echo "ERROR: Production .env is missing!"
+              exit 1
+            fi
+
+            # Activate Namecheap CloudLinux Node.js virtual environment
+            VENV_ACTIVATE=$(ls -1 /home/bnbglkxq/nodevenv/portfolio-api/*/bin/activate 2>/dev/null | sort -V | tail -n 1 || true)
+            if [ -z "$VENV_ACTIVATE" ]; then
+              echo "ERROR: Could not find Namecheap Node.js virtualenv under /home/bnbglkxq/nodevenv/portfolio-api/"
+              exit 1
+            fi
+            # shellcheck disable=SC1090
+            source "$VENV_ACTIVATE"
+
+            if [ "$RUN_NPM_INSTALL" = "true" ]; then
+              echo "Installing production dependencies & generating Linux x64 Prisma client..."
+              npm ci --omit=dev
+              npx prisma@6.6.0 generate
+            fi
+
+            if [ "$RUN_PRISMA_MIGRATE" = "true" ]; then
+              echo "Running prisma migrate deploy..."
+              npx prisma@6.6.0 migrate deploy
+            else
+              echo "Skipping prisma migrate deploy (run_prisma_migrate=false)."
+            fi
+
+            # Restart Phusion Passenger cleanly
+            mkdir -p "$APP_DIR/tmp"
+            touch "$APP_DIR/tmp/restart.txt"
+            echo "Passenger restart triggered via tmp/restart.txt."
+          EOF
+
+      - name: Verify live production API health endpoint
+        run: |
+          sleep 6
+          curl -fsS https://japarmysholly.dev/api/health
+          echo ""

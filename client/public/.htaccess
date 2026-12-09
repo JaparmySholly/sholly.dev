@@ -1,0 +1,35 @@
+# Apache SPA + API + Persistent Uploads Routing for Namecheap Stellar Plus
+Options -Indexes
+
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  RewriteBase /
+
+  # Enforce HTTPS once AutoSSL is active
+  RewriteCond %{HTTPS} !=on
+  RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
+
+  # Allow Passenger-mounted Express API, symlinked persistent uploads, and sitemap to pass through
+  RewriteRule ^api(/|$) - [L]
+  RewriteRule ^uploads(/|$) - [L]
+  RewriteRule ^sitemap\.xml$ - [L]
+
+  # Serve existing static files and directories directly
+  RewriteCond %{REQUEST_FILENAME} !-f
+  RewriteCond %{REQUEST_FILENAME} !-d
+
+  # Fallback to React SPA index.html (handles /blog/*, /admin, /confirm-subscription, /unsubscribe)
+  RewriteRule ^ index.html [L]
+</IfModule>
+
+# Block direct public access to sensitive config, SQL, or backup files if ever misplaced
+<FilesMatch "(^\.env|\.sql$|\.bak$|\.log$|\.md$|package\.json$|package-lock\.json$)">
+  Require all denied
+</FilesMatch>
+
+<IfModule mod_headers.c>
+  Header always set X-Content-Type-Options "nosniff"
+  Header always set X-Frame-Options "SAMEORIGIN"
+  Header always set Referrer-Policy "strict-origin-when-cross-origin"
+  Header always set Permissions-Policy "camera=(), microphone=(), geolocation=()"
+</IfModule>

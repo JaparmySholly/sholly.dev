@@ -1,0 +1,115 @@
+name: Deploy Frontend to Namecheap
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'client/**'
+      - '.github/workflows/deploy-frontend.yml'
+  workflow_dispatch:
+    inputs:
+      update_htaccess:
+        description: 'Overwrite production .htaccess with client/dist/.htaccess (default: false — preserve live .htaccess)'
+        required: false
+        default: false
+        type: boolean
+
+concurrency:
+  group: deploy-frontend-production
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-deploy:
+    name: Build & Deploy React/Vite Frontend
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: client/package-lock.json
+
+      - name: Install frontend dependencies (lockfile)
+        working-directory: client
+        run: npm ci
+
+      - name: Type-check frontend
+        working-directory: client
+        run: npm run typecheck
+
+      - name: Build production bundle
+        working-directory: client
+        run: npm run build
+
+      - name: Verify build artifacts & scan for leaked secrets
+        run: |
+          test -f client/dist/index.html
+          ls client/dist/assets/*.js >/dev/null
+          ls client/dist/assets/*.css >/dev/null
+          if grep -E -q "SMTP_PASS|DATABASE_URL|ADMIN_PASSWORD_HASH|SESSION_SECRET|RESEND_API_KEY|CAPTCHA_SECRET|NEWSLETTER_API_SECRET|\$argon2id\$|mysql://" client/dist/assets/*.js; then
+            echo "ERROR: Potential secret detected in client/dist/assets!"
+            exit 1
+          fi
+          echo "Build verification and secret scan passed."
+
+      - name: Configure SSH for Namecheap Stellar Plus
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.NAMECHEAP_SSH_PRIVATE_KEY }}
+          SSH_HOST: ${{ secrets.NAMECHEAP_HOST }}
+          SSH_PORT: ${{ secrets.NAMECHEAP_SSH_PORT }}
+        run: |
+          mkdir -p ~/.ssh
+          chmod 700 ~/.ssh
+          printf '%s\n' "$SSH_PRIVATE_KEY" > ~/.ssh/id_deploy
+          chmod 600 ~/.ssh/id_deploy
+          ssh-keyscan -p "$SSH_PORT" -H "$SSH_HOST" >> ~/.ssh/known_hosts
+          chmod 644 ~/.ssh/known_hosts
+
+      - name: Deploy client/dist contents to /home/bnbglkxq/japarmysholly.dev
+        env:
+          SSH_HOST: ${{ secrets.NAMECHEAP_HOST }}
+          SSH_USER: ${{ secrets.NAMECHEAP_SSH_USER }}
+          SSH_PORT: ${{ secrets.NAMECHEAP_SSH_PORT }}
+          UPDATE_HTACCESS: ${{ inputs.update_htaccess || false }}
+        run: |
+          HTACCESS_FLAGS="--exclude=.htaccess --filter=P_.htaccess"
+          if [ "$UPDATE_HTACCESS" = "true" ]; then
+            echo "Backing up existing production .htaccess before updating..."
+            ssh -i ~/.ssh/id_deploy -p "$SSH_PORT" "${SSH_USER}@${SSH_HOST}" \
+              "if [ -f /home/bnbglkxq/japarmysholly.dev/.htaccess ]; then cp /home/bnbglkxq/japarmysholly.dev/.htaccess /home/bnbglkxq/japarmysholly.dev/.htaccess.bak; fi"
+            HTACCESS_FLAGS=""
+          fi
+
+          rsync -avz --delete \
+            -e "ssh -i ~/.ssh/id_deploy -p ${SSH_PORT}" \
+            --exclude='api/' \
+            --filter='P api/' \
+            --exclude='uploads/' \
+            --filter='P uploads/' \
+            --exclude='.well-known/' \
+            --filter='P .well-known/' \
+            --exclude='cgi-bin/' \
+            --filter='P cgi-bin/' \
+            --exclude='.htaccess.bak' \
+            --filter='P .htaccess.bak' \
+            --exclude='.env*' \
+            --exclude='node_modules/' \
+            $HTACCESS_FLAGS \
+            client/dist/ \
+            "${SSH_USER}@${SSH_HOST}:/home/bnbglkxq/japarmysholly.dev/"
+
+      - name: Post-deploy HTTPS verification
+        run: |
+          sleep 2
+          HTTP_CODE=$(curl -sS -o /dev/null -w "%{http_code}" https://japarmysholly.dev/)
+          echo "Homepage HTTP status: ${HTTP_CODE}"
+          test "$HTTP_CODE" -eq 200
