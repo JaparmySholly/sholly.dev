@@ -5,7 +5,7 @@ export const PROFILE = {
   shortName: 'Pamilerin',
   roleHeadline: 'Cybersecurity Engineer & Software Developer',
   heroSubtitle:
-    'Building secure systems, AI-powered threat detection engines, and resilient web applications.',
+    'I build secure systems, AI-powered threat detection engines, and resilient web applications.',
   aboutBio:
     "I'm Pamilerin Ajagbe, a First-Class Cybersecurity graduate and software engineer with over three years of experience in cybersecurity, digital forensics, threat hunting, and secure software development. I have mentored and supported more than 20 international undergraduate, Master's, and PhD students with academic research and projects. I also design and develop scalable, secure software solutions for businesses and individuals.",
   pgpFingerprint: '9F7A C03E 15D4 9110 B4A9 6B3D E99B F124 A0C5 38D1',
