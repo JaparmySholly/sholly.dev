@@ -44,14 +44,15 @@ Install the **public** key (`namecheap_deploy_ed25519.pub`) in Namecheap cPanel:
 
 ## 3. Add GitHub Repository Secrets
 
-Open **GitHub → `japarmysholly/sholly.dev` → Settings → Secrets and variables → Actions → New repository secret** and add these 4 secrets:
+Open **GitHub → `japarmysholly/sholly.dev` → Settings → Secrets and variables → Actions → New repository secret** and add these 5 secrets:
 
 | Secret Name | Value |
 |---|---|
 | `NAMECHEAP_HOST` | `premium82.web-hosting.com` |
 | `NAMECHEAP_SSH_USER` | `bnbglkxq` |
 | `NAMECHEAP_SSH_PORT` | `21098` |
-| `NAMECHEAP_SSH_PRIVATE_KEY` | Full contents of `$HOME\.ssh\namecheap_deploy_ed25519` (including `-----BEGIN OPENSSH PRIVATE KEY-----` and `-----END OPENSSH PRIVATE KEY-----`) |
+| `NAMECHEAP_SSH_PRIVATE_KEY` | Full contents of your RSA 4096 (or Ed25519) private key file |
+| `NAMECHEAP_SSH_PASSPHRASE` | Private key passphrase (required for passphrase-protected RSA 4096 keys; leave unset only for passwordless keys) |
 
 *(Never store `.env`, `DATABASE_URL`, `SMTP_PASS`, or `ADMIN_PASSWORD_HASH` in GitHub — your production `.env` stays privately on Namecheap at `/home/bnbglkxq/portfolio-api/.env` with `0600` permissions.)*
 

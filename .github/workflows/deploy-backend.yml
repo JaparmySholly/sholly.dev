@@ -68,16 +68,41 @@ jobs:
           cp -r server/prisma /tmp/backend-stage/prisma
           cp -r server/assets /tmp/backend-stage/assets
 
-      - name: Configure SSH for Namecheap Stellar Plus
+      - name: Configure SSH agent for Namecheap Stellar Plus
         env:
           SSH_PRIVATE_KEY: ${{ secrets.NAMECHEAP_SSH_PRIVATE_KEY }}
+          SSH_PASSPHRASE: ${{ secrets.NAMECHEAP_SSH_PASSPHRASE }}
           SSH_HOST: ${{ secrets.NAMECHEAP_HOST }}
           SSH_PORT: ${{ secrets.NAMECHEAP_SSH_PORT }}
         run: |
+          set -euo pipefail
           mkdir -p ~/.ssh
           chmod 700 ~/.ssh
-          printf '%s\n' "$SSH_PRIVATE_KEY" > ~/.ssh/id_deploy
-          chmod 600 ~/.ssh/id_deploy
+
+          # Start ssh-agent and persist socket/PID for subsequent steps
+          eval "$(ssh-agent -s)"
+          echo "SSH_AUTH_SOCK=${SSH_AUTH_SOCK}" >> "$GITHUB_ENV"
+          echo "SSH_AGENT_PID=${SSH_AGENT_PID}" >> "$GITHUB_ENV"
+
+          # Normalize line endings and load key (supports passphrase-protected RSA 4096 & Ed25519)
+          KEY_FILE=$(mktemp ~/.ssh/id_deploy.XXXXXX)
+          chmod 600 "$KEY_FILE"
+          printf '%s\n' "$SSH_PRIVATE_KEY" | tr -d '\r' > "$KEY_FILE"
+
+          if [ -n "${SSH_PASSPHRASE:-}" ]; then
+            ASKPASS_FILE=$(mktemp ~/.ssh/askpass.XXXXXX)
+            chmod 700 "$ASKPASS_FILE"
+            cat << 'ASKPASS_EOF' > "$ASKPASS_FILE"
+          #!/usr/bin/env bash
+          printf '%s\n' "$SSH_PASSPHRASE"
+          ASKPASS_EOF
+            DISPLAY=:0 SSH_ASKPASS="$ASKPASS_FILE" SSH_ASKPASS_REQUIRE=force ssh-add "$KEY_FILE" </dev/null
+            rm -f "$ASKPASS_FILE"
+          else
+            ssh-add "$KEY_FILE" </dev/null
+          fi
+          rm -f "$KEY_FILE"
+
           ssh-keyscan -p "$SSH_PORT" -H "$SSH_HOST" >> ~/.ssh/known_hosts
           chmod 644 ~/.ssh/known_hosts
 
@@ -88,7 +113,7 @@ jobs:
           SSH_PORT: ${{ secrets.NAMECHEAP_SSH_PORT }}
         run: |
           rsync -avz --delete \
-            -e "ssh -i ~/.ssh/id_deploy -p ${SSH_PORT}" \
+            -e "ssh -p ${SSH_PORT} -o BatchMode=yes -o StrictHostKeyChecking=yes" \
             --exclude='.env' \
             --filter='P .env' \
             --exclude='.env.*' \
@@ -116,7 +141,7 @@ jobs:
           RUN_NPM_INSTALL: ${{ inputs.run_npm_install }}
           RUN_PRISMA_MIGRATE: ${{ inputs.run_prisma_migrate }}
         run: |
-          ssh -i ~/.ssh/id_deploy -p "$SSH_PORT" "${SSH_USER}@${SSH_HOST}" \
+          ssh -p "$SSH_PORT" -o BatchMode=yes -o StrictHostKeyChecking=yes "${SSH_USER}@${SSH_HOST}" \
             bash -s -- "$RUN_NPM_INSTALL" "$RUN_PRISMA_MIGRATE" << 'EOF'
             set -euo pipefail
             RUN_NPM_INSTALL="${1:-true}"
@@ -163,3 +188,11 @@ jobs:
           sleep 6
           curl -fsS https://japarmysholly.dev/api/health
           echo ""
+
+      - name: Clean up SSH agent
+        if: always()
+        run: |
+          if [ -n "${SSH_AGENT_PID:-}" ]; then
+            kill "$SSH_AGENT_PID" 2>/dev/null || true
+          fi
+          rm -f ~/.ssh/id_deploy.* ~/.ssh/askpass.*

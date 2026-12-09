@@ -61,16 +61,41 @@ jobs:
           fi
           echo "Build verification and secret scan passed."
 
-      - name: Configure SSH for Namecheap Stellar Plus
+      - name: Configure SSH agent for Namecheap Stellar Plus
         env:
           SSH_PRIVATE_KEY: ${{ secrets.NAMECHEAP_SSH_PRIVATE_KEY }}
+          SSH_PASSPHRASE: ${{ secrets.NAMECHEAP_SSH_PASSPHRASE }}
           SSH_HOST: ${{ secrets.NAMECHEAP_HOST }}
           SSH_PORT: ${{ secrets.NAMECHEAP_SSH_PORT }}
         run: |
+          set -euo pipefail
           mkdir -p ~/.ssh
           chmod 700 ~/.ssh
-          printf '%s\n' "$SSH_PRIVATE_KEY" > ~/.ssh/id_deploy
-          chmod 600 ~/.ssh/id_deploy
+
+          # Start ssh-agent and persist socket/PID for subsequent steps
+          eval "$(ssh-agent -s)"
+          echo "SSH_AUTH_SOCK=${SSH_AUTH_SOCK}" >> "$GITHUB_ENV"
+          echo "SSH_AGENT_PID=${SSH_AGENT_PID}" >> "$GITHUB_ENV"
+
+          # Normalize line endings and load key (supports passphrase-protected RSA 4096 & Ed25519)
+          KEY_FILE=$(mktemp ~/.ssh/id_deploy.XXXXXX)
+          chmod 600 "$KEY_FILE"
+          printf '%s\n' "$SSH_PRIVATE_KEY" | tr -d '\r' > "$KEY_FILE"
+
+          if [ -n "${SSH_PASSPHRASE:-}" ]; then
+            ASKPASS_FILE=$(mktemp ~/.ssh/askpass.XXXXXX)
+            chmod 700 "$ASKPASS_FILE"
+            cat << 'ASKPASS_EOF' > "$ASKPASS_FILE"
+          #!/usr/bin/env bash
+          printf '%s\n' "$SSH_PASSPHRASE"
+          ASKPASS_EOF
+            DISPLAY=:0 SSH_ASKPASS="$ASKPASS_FILE" SSH_ASKPASS_REQUIRE=force ssh-add "$KEY_FILE" </dev/null
+            rm -f "$ASKPASS_FILE"
+          else
+            ssh-add "$KEY_FILE" </dev/null
+          fi
+          rm -f "$KEY_FILE"
+
           ssh-keyscan -p "$SSH_PORT" -H "$SSH_HOST" >> ~/.ssh/known_hosts
           chmod 644 ~/.ssh/known_hosts
 
@@ -81,16 +106,17 @@ jobs:
           SSH_PORT: ${{ secrets.NAMECHEAP_SSH_PORT }}
           UPDATE_HTACCESS: ${{ inputs.update_htaccess || false }}
         run: |
+          SSH_CMD="ssh -p ${SSH_PORT} -o BatchMode=yes -o StrictHostKeyChecking=yes"
           HTACCESS_FLAGS="--exclude=.htaccess --filter=P_.htaccess"
           if [ "$UPDATE_HTACCESS" = "true" ]; then
             echo "Backing up existing production .htaccess before updating..."
-            ssh -i ~/.ssh/id_deploy -p "$SSH_PORT" "${SSH_USER}@${SSH_HOST}" \
+            $SSH_CMD "${SSH_USER}@${SSH_HOST}" \
               "if [ -f /home/bnbglkxq/japarmysholly.dev/.htaccess ]; then cp /home/bnbglkxq/japarmysholly.dev/.htaccess /home/bnbglkxq/japarmysholly.dev/.htaccess.bak; fi"
             HTACCESS_FLAGS=""
           fi
 
           rsync -avz --delete \
-            -e "ssh -i ~/.ssh/id_deploy -p ${SSH_PORT}" \
+            -e "$SSH_CMD" \
             --exclude='api/' \
             --filter='P api/' \
             --exclude='uploads/' \
@@ -113,3 +139,11 @@ jobs:
           HTTP_CODE=$(curl -sS -o /dev/null -w "%{http_code}" https://japarmysholly.dev/)
           echo "Homepage HTTP status: ${HTTP_CODE}"
           test "$HTTP_CODE" -eq 200
+
+      - name: Clean up SSH agent
+        if: always()
+        run: |
+          if [ -n "${SSH_AGENT_PID:-}" ]; then
+            kill "$SSH_AGENT_PID" 2>/dev/null || true
+          fi
+          rm -f ~/.ssh/id_deploy.* ~/.ssh/askpass.*
