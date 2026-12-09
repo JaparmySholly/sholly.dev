@@ -61,7 +61,7 @@ export default function BlogSection() {
           </div>
           <Link
             to="/blog"
-            className="inline-flex items-center gap-1.5 text-xs font-semibold text-brand-violet hover:text-white transition-colors shrink-0 self-start sm:self-auto"
+            className="inline-flex items-center gap-1.5 text-xs font-semibold text-brand-violet hover:text-white transition-colors shrink-0 self-start sm:self-auto px-3.5 py-1.5 rounded-full bg-brand-purple/10 border border-brand-purple/25 sm:bg-transparent sm:border-0 sm:p-0"
           >
             View All Articles
             <ArrowUpRight className="w-4 h-4" />
@@ -163,7 +163,7 @@ export default function BlogSection() {
                       onClick={() => scrollToSlide(Math.max(0, activeSlide - 1))}
                       disabled={activeSlide === 0}
                       aria-label="Previous article"
-                      className="w-8 h-8 rounded-full border border-white/10 flex items-center justify-center text-zinc-300 disabled:opacity-35 hover:border-brand-violet/50 transition-colors"
+                      className="w-9 h-9 rounded-full border border-white/10 flex items-center justify-center text-zinc-300 disabled:opacity-35 hover:border-brand-violet/50 transition-colors"
                     >
                       <ChevronLeft className="w-4 h-4" />
                     </button>
@@ -172,7 +172,7 @@ export default function BlogSection() {
                       onClick={() => scrollToSlide(Math.min(posts.length - 1, activeSlide + 1))}
                       disabled={activeSlide === posts.length - 1}
                       aria-label="Next article"
-                      className="w-8 h-8 rounded-full border border-white/10 flex items-center justify-center text-zinc-300 disabled:opacity-35 hover:border-brand-violet/50 transition-colors"
+                      className="w-9 h-9 rounded-full border border-white/10 flex items-center justify-center text-zinc-300 disabled:opacity-35 hover:border-brand-violet/50 transition-colors"
                     >
                       <ChevronRight className="w-4 h-4" />
                     </button>

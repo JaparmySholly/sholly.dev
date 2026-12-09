@@ -31,11 +31,11 @@ export default function Navbar() {
 
   return (
     <header className="sticky top-0 z-50 w-full bg-[#FAF9FC]/90 dark:bg-[#0B0B0F]/85 backdrop-blur-xl border-b border-[#E9E4EF] dark:border-[#26262E] transition-colors">
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 h-20 flex items-center justify-between gap-4">
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 h-16 md:h-20 flex items-center justify-between gap-3">
         {/* Left: Official Transparent Brand Logo */}
         <Link to="/" className="flex items-center gap-2.5 group shrink-0" aria-label="Pamilerin Ajagbe Home">
           <BrandMark className="h-7 sm:h-8 w-auto transition-transform duration-300 group-hover:scale-105" />
-          <span className="text-sm font-semibold tracking-tight text-[#19151F] dark:text-white/90 hidden sm:inline">
+          <span className="text-sm font-semibold tracking-tight text-[#19151F] dark:text-white/95">
             {PROFILE.shortName}
           </span>
         </Link>
@@ -101,8 +101,9 @@ export default function Navbar() {
           <button
             type="button"
             onClick={() => setOpen((v) => !v)}
-            className="p-2 rounded-full bg-[#F8F8FA] dark:bg-white/5 border border-[#EAEAEA] dark:border-white/10 text-[#171717] dark:text-zinc-200 hover:text-[#873EFF] dark:hover:text-white"
+            className="w-10 h-10 rounded-full inline-flex items-center justify-center bg-white dark:bg-white/5 border border-[#E9E4EF] dark:border-white/10 text-[#19151F] dark:text-zinc-200 hover:text-[#873EFF] dark:hover:text-white transition-colors"
             aria-label={open ? 'Close menu' : 'Open menu'}
+            aria-expanded={open}
           >
             {open ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
           </button>
@@ -116,7 +117,7 @@ export default function Navbar() {
             initial={{ opacity: 0, height: 0 }}
             animate={{ opacity: 1, height: 'auto' }}
             exit={{ opacity: 0, height: 0 }}
-            className="md:hidden overflow-hidden bg-obsidian-950/95 border-t border-white/10"
+            className="md:hidden overflow-hidden bg-[#FAF9FC]/98 dark:bg-[#0B0B0F]/95 backdrop-blur-xl border-t border-[#E9E4EF] dark:border-white/10 shadow-xl"
           >
             <div className="px-5 py-5 space-y-2">
               {navLinks.map((item) =>

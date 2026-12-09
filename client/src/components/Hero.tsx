@@ -1,5 +1,5 @@
 import { motion } from 'framer-motion';
-import { Github, Linkedin, Twitter } from 'lucide-react';
+import { Github, Linkedin, Twitter, Download, ArrowRight } from 'lucide-react';
 import { HERO_ROLES, PROFILE } from '../data/portfolioData';
 import { useTheme } from '../context/ThemeContext';
 
@@ -137,8 +137,107 @@ export default function Hero() {
       </div>
 
       <div className="relative z-10 max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
-        {/* Desktop 3-Zone Composition matching template.png */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 items-end gap-6 lg:gap-4 min-h-[450px] lg:min-h-[500px]">
+        {/* Mobile & Tablet (< lg): Dedicated Mobile-First Hero Composition */}
+        <div className="lg:hidden flex flex-col items-center text-center pt-1 pb-8">
+          {/* Compact Transparent Portrait Cutout */}
+          <motion.div
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.5 }}
+            className="flex justify-center items-end"
+          >
+            <img
+              src="/sholly-cutout.png"
+              alt="Pamilerin Ajagbe — Cybersecurity Engineer and Software Developer"
+              className="w-auto h-[230px] sm:h-[280px] max-w-full object-contain object-bottom block select-none drop-shadow-[0_12px_28px_rgba(135,62,255,0.22)] dark:drop-shadow-[0_12px_32px_rgba(0,0,0,0.5)]"
+            />
+          </motion.div>
+
+          {/* Identity + Subtitle */}
+          <motion.div
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.5, delay: 0.06 }}
+            className="mt-4 max-w-md mx-auto"
+          >
+            <p className="text-[11px] font-mono uppercase tracking-[0.2em] text-brand-violet">
+              Hello, I am
+            </p>
+            <h1 className="mt-1 text-3xl sm:text-4xl font-semibold tracking-tight text-white leading-[1.12]">
+              Pamilerin Ajagbe
+            </h1>
+            <p className="mt-2.5 text-[13px] sm:text-sm text-zinc-400 leading-relaxed max-w-[330px] sm:max-w-sm mx-auto">
+              {PROFILE.heroSubtitle}
+            </p>
+
+            {/* Sleek Horizontal Role Pills */}
+            <div className="mt-4 flex flex-wrap items-center justify-center gap-1.5 sm:gap-2">
+              {HERO_ROLES.map((role) => (
+                <span
+                  key={role}
+                  className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-medium text-zinc-200 bg-white/[0.05] border border-white/10"
+                >
+                  <span className="w-1.5 h-1.5 rounded-full bg-brand-violet shrink-0" />
+                  {role}
+                </span>
+              ))}
+            </div>
+
+            {/* Primary Mobile CTAs */}
+            <div className="mt-5 flex items-center justify-center gap-2.5">
+              <a
+                href="/#contact"
+                className="btn-template-cta inline-flex items-center justify-center gap-1.5 px-5 py-2.5 rounded-full text-xs font-semibold text-white min-h-[42px]"
+              >
+                Contact Me
+                <ArrowRight className="w-3.5 h-3.5" />
+              </a>
+              <a
+                href={PROFILE.resumePath}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-full text-xs font-medium text-white bg-white/[0.05] hover:bg-white/10 border border-white/12 min-h-[42px] transition-colors"
+              >
+                <Download className="w-3.5 h-3.5 text-brand-violet" />
+                Resume
+              </a>
+            </div>
+
+            {/* Properly Spaced Mobile Social Links */}
+            <div className="mt-4 flex items-center justify-center gap-3">
+              <a
+                href={PROFILE.socials[0].href}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="GitHub"
+                className="w-10 h-10 rounded-xl bg-white dark:bg-[#15151C]/95 border border-[#EAEAEA] dark:border-white/20 shadow-sm flex items-center justify-center text-[#171717] dark:text-white hover:border-[#873EFF] transition-all"
+              >
+                <Github className="w-4 h-4" />
+              </a>
+              <a
+                href={PROFILE.socials[1].href}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="LinkedIn"
+                className="w-10 h-10 rounded-xl bg-white dark:bg-[#15151C]/95 border border-[#EAEAEA] dark:border-white/20 shadow-sm flex items-center justify-center text-[#171717] dark:text-white hover:border-[#873EFF] transition-all"
+              >
+                <Linkedin className="w-4 h-4" />
+              </a>
+              <a
+                href={PROFILE.socials[2].href}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="X (Twitter)"
+                className="w-10 h-10 rounded-xl bg-white dark:bg-[#15151C]/95 border border-[#EAEAEA] dark:border-white/20 shadow-sm flex items-center justify-center text-[#171717] dark:text-white hover:border-[#873EFF] transition-all"
+              >
+                <Twitter className="w-4 h-4" />
+              </a>
+            </div>
+          </motion.div>
+        </div>
+
+        {/* Desktop (>= lg): Exact 3-Zone Composition matching template.png */}
+        <div className="hidden lg:grid lg:grid-cols-12 items-end gap-4 min-h-[500px]">
           {/* Left Zone: "Hello," + subtitle + circuit-connected roles */}
           <motion.div
             initial={{ opacity: 0, y: 18 }}

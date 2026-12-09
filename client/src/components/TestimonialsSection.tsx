@@ -192,9 +192,9 @@ export default function TestimonialsSection() {
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true }}
           transition={{ duration: 0.45 }}
-          className="text-center mb-10"
+          className="text-center mb-6 sm:mb-10"
         >
-          <h2 className="text-3xl sm:text-4xl font-semibold tracking-tight text-white">
+          <h2 className="text-2xl sm:text-3xl md:text-4xl font-semibold tracking-tight text-white">
             What Clients Are Saying
           </h2>
           <p className="text-xs sm:text-sm text-zinc-400 mt-2.5 max-w-xl mx-auto">
@@ -356,19 +356,17 @@ export default function TestimonialsSection() {
             </div>
           ) : (
             /* Honest Empty State (zero fabricated testimonials) */
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
-              <div className="lg:col-span-5 space-y-3">
-                <h3 className="text-2xl sm:text-[1.75rem] font-semibold leading-snug text-white">
-                  Share Your
-                  <br />
-                  Experience
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-8 items-center">
+              <div className="lg:col-span-5 space-y-2 sm:space-y-3">
+                <h3 className="text-xl sm:text-[1.75rem] font-semibold leading-snug text-white">
+                  Share Your <span className="hidden lg:inline"><br /></span>Experience
                 </h3>
                 <p className="text-xs text-zinc-500">
                   All submissions are reviewed before publication.
                 </p>
               </div>
-              <div className="lg:col-span-7 space-y-5">
-                <p className="text-sm sm:text-base text-zinc-300 leading-relaxed">
+              <div className="lg:col-span-7 space-y-4 sm:space-y-5">
+                <p className="text-xs sm:text-base text-zinc-300 leading-relaxed">
                   Have we collaborated on academic research, cybersecurity engineering, or a
                   software development project? Verified client and student testimonials will appear
                   here once reviewed and approved.
@@ -376,7 +374,7 @@ export default function TestimonialsSection() {
                 <button
                   type="button"
                   onClick={openModal}
-                  className="btn-template-cta inline-flex items-center gap-2 px-6 py-3 rounded-full text-xs sm:text-sm font-semibold text-white"
+                  className="btn-template-cta w-full sm:w-auto justify-center inline-flex items-center gap-2 px-6 py-3 rounded-full text-xs sm:text-sm font-semibold text-white"
                 >
                   <MessageSquarePlus className="w-4 h-4" />
                   Leave a Testimonial

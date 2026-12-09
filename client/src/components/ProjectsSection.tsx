@@ -164,7 +164,7 @@ export default function ProjectsSection() {
                 onClick={() => scrollToProject(Math.max(0, mobileSlide - 1))}
                 disabled={mobileSlide === 0}
                 aria-label="Previous project"
-                className="w-8 h-8 rounded-full border border-white/10 flex items-center justify-center text-zinc-300 disabled:opacity-35"
+                className="w-9 h-9 rounded-full border border-white/10 flex items-center justify-center text-zinc-300 disabled:opacity-35 hover:border-brand-violet/50 transition-colors"
               >
                 <ChevronLeft className="w-4 h-4" />
               </button>
@@ -173,7 +173,7 @@ export default function ProjectsSection() {
                 onClick={() => scrollToProject(Math.min(featuredList.length - 1, mobileSlide + 1))}
                 disabled={mobileSlide === featuredList.length - 1}
                 aria-label="Next project"
-                className="w-8 h-8 rounded-full border border-white/10 flex items-center justify-center text-zinc-300 disabled:opacity-35"
+                className="w-9 h-9 rounded-full border border-white/10 flex items-center justify-center text-zinc-300 disabled:opacity-35 hover:border-brand-violet/50 transition-colors"
               >
                 <ChevronRight className="w-4 h-4" />
               </button>

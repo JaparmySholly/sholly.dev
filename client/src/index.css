@@ -135,6 +135,30 @@ html.dark .surface-card-purple {
   display: none;
 }
 
+/* Guaranteed justified typography across mobile, tablet & desktop (including iOS WebKit) */
+.about-bio-justified {
+  text-align: justify !important;
+  text-justify: inter-word;
+  -webkit-hyphens: auto;
+  -ms-hyphens: auto;
+  hyphens: auto;
+  overflow-wrap: break-word;
+}
+
+/* Respect user reduced-motion preferences */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
 /* ============================================================================
    Light-Mode Semantic Overrides for Shared Utility Classes
    Ensures high contrast across all sections, modals, forms & admin dashboard

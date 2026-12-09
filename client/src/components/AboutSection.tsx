@@ -6,14 +6,14 @@ export default function AboutSection() {
   const icons = [Code2, Shield];
 
   return (
-    <section id="about" className="py-6 sm:py-10">
+    <section id="about" className="py-6 sm:py-10 scroll-mt-20">
       <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true, amount: 0.2 }}
           transition={{ duration: 0.5 }}
-          className="surface-deep rounded-[28px] p-5 sm:p-10 lg:p-12 shadow-[0_24px_80px_rgba(0,0,0,0.55)]"
+          className="surface-deep rounded-[24px] sm:rounded-[28px] p-5 sm:p-10 lg:p-12 shadow-[0_24px_80px_rgba(0,0,0,0.55)]"
         >
           <div className="space-y-6 sm:space-y-8">
             {/* Top: Full-Width About Me Heading, Bio, Resume & Highlights */}
@@ -22,22 +22,22 @@ export default function AboutSection() {
                 About Me
               </h2>
               <p
-                className="text-sm sm:text-[15px] text-zinc-400 leading-[1.78] text-justify hyphens-auto break-words"
-                style={{ textJustify: 'inter-word' }}
+                lang="en"
+                className="about-bio-justified text-[13.5px] sm:text-[15px] text-zinc-400 leading-[1.72] sm:leading-[1.78]"
               >
                 {PROFILE.aboutBio}
               </p>
-              <div className="pt-2 flex flex-wrap items-center gap-3">
+              <div className="pt-1.5 flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2.5 sm:gap-3">
                 <a
                   href={PROFILE.resumePath}
                   download="Pamilerin_Ajagbe_Resume.pdf"
-                  className="inline-flex items-center gap-2 px-4 py-2 rounded-full text-xs font-medium text-white bg-white/5 hover:bg-white/10 border border-white/10 transition-colors"
+                  className="inline-flex items-center justify-center gap-2 px-4 py-2.5 sm:py-2 rounded-full text-xs font-medium text-white bg-white/5 hover:bg-white/10 border border-white/10 transition-colors w-full sm:w-auto"
                 >
                   <Download className="w-3.5 h-3.5 text-brand-violet" />
                   Download Resume (PDF)
                 </a>
-                <span className="text-xs text-zinc-500">
-                  First-Class Cybersecurity Graduate • Top 1% TryHackMe
+                <span className="text-xs text-zinc-500 text-center sm:text-left">
+                  First-Class Cybersecurity Graduate &bull; Top 1% TryHackMe
                 </span>
               </div>
             </div>

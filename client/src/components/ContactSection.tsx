@@ -8,6 +8,8 @@ import {
   Send,
   Download,
   ShieldCheck,
+  ChevronDown,
+  ChevronUp,
 } from 'lucide-react';
 import { PROFILE } from '../data/portfolioData';
 import { fetchCaptcha, submitContact } from '../lib/api';
@@ -18,6 +20,7 @@ export default function ContactSection() {
   const [captcha, setCaptcha] = useState<CaptchaChallenge | null>(null);
   const [captchaAnswer, setCaptchaAnswer] = useState('');
   const [copied, setCopied] = useState(false);
+  const [pgpOpenMobile, setPgpOpenMobile] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [feedback, setFeedback] = useState<{ type: 'idle' | 'success' | 'error'; text: string }>({
     type: 'idle',
@@ -104,22 +107,47 @@ export default function ContactSection() {
           </p>
         </motion.div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
-          {/* Left: PGP Public Key Card (preserving verified fingerprint + fixing .asc slot) */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-6 items-stretch">
+          {/* PGP Public Key Card: Collapsible below form on mobile, full left column on desktop */}
           <motion.div
             initial={{ opacity: 0, y: 18 }}
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true }}
             transition={{ duration: 0.45 }}
-            className="lg:col-span-5 surface-deep rounded-3xl p-7 flex flex-col justify-between gap-6"
+            className="order-2 lg:order-1 lg:col-span-5 surface-deep rounded-2xl sm:rounded-3xl p-5 sm:p-7 flex flex-col justify-between gap-5 sm:gap-6"
           >
-            <div className="space-y-4">
-              <div className="flex items-center gap-2 text-xs font-mono text-brand-violet">
+            {/* Mobile Compact Header Toggle */}
+            <button
+              type="button"
+              onClick={() => setPgpOpenMobile((v) => !v)}
+              aria-expanded={pgpOpenMobile}
+              className="lg:hidden w-full flex items-center justify-between gap-3 text-left"
+            >
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-10 h-10 rounded-xl bg-brand-purple/15 border border-brand-purple/30 flex items-center justify-center text-brand-violet shrink-0">
+                  <ShieldCheck className="w-5 h-5" />
+                </div>
+                <div className="min-w-0">
+                  <span className="block text-[10px] font-mono uppercase tracking-wider text-brand-violet">
+                    PGP Cryptography
+                  </span>
+                  <span className="block text-sm font-semibold text-white truncate">
+                    Encrypted Disclosures &amp; Public Key
+                  </span>
+                </div>
+              </div>
+              <span className="w-8 h-8 rounded-full bg-white/[0.04] border border-white/10 flex items-center justify-center text-zinc-300 shrink-0">
+                {pgpOpenMobile ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+              </span>
+            </button>
+
+            <div className={`${pgpOpenMobile ? 'block' : 'hidden'} lg:block space-y-4`}>
+              <div className="hidden lg:flex items-center gap-2 text-xs font-mono text-brand-violet">
                 <ShieldCheck className="w-4 h-4" />
                 <span>PGP CRYPTOGRAPHY</span>
               </div>
 
-              <h3 className="text-xl font-semibold text-white">
+              <h3 className="hidden lg:block text-xl font-semibold text-white">
                 Encrypted Disclosures &amp; Audits
               </h3>
               <p className="text-xs sm:text-sm text-zinc-400 leading-relaxed">
@@ -149,7 +177,7 @@ export default function ContactSection() {
               </div>
             </div>
 
-            <div className="space-y-2.5 pt-2">
+            <div className={`${pgpOpenMobile ? 'block' : 'hidden'} lg:block space-y-2.5 pt-1`}>
               <a
                 href={PROFILE.pgpKeyPath}
                 download="pamilerin-ajagbe-pgp-public-key.asc"
@@ -169,13 +197,13 @@ export default function ContactSection() {
             </div>
           </motion.div>
 
-          {/* Right: Contact Form with Server-Side Verified Math CAPTCHA */}
+          {/* Contact Form: First on mobile for instant action, right column on desktop */}
           <motion.div
             initial={{ opacity: 0, y: 18 }}
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true }}
             transition={{ duration: 0.45, delay: 0.08 }}
-            className="lg:col-span-7 surface-deep rounded-3xl p-7 sm:p-8"
+            className="order-1 lg:order-2 lg:col-span-7 surface-deep rounded-2xl sm:rounded-3xl p-5 sm:p-8"
           >
             <form onSubmit={handleSubmit} className="space-y-4">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -192,7 +220,7 @@ export default function ContactSection() {
                     value={form.name}
                     onChange={(e) => setForm({ ...form, name: e.target.value })}
                     placeholder="Jane Doe"
-                    className="w-full px-4 py-3 rounded-2xl bg-obsidian-900 border border-white/10 text-sm text-white placeholder:text-zinc-500 focus:outline-none focus:border-brand-violet transition-colors"
+                    className="w-full px-4 py-3 rounded-2xl bg-obsidian-900 border border-white/10 text-base sm:text-sm text-white placeholder:text-zinc-500 focus:outline-none focus:border-brand-violet transition-colors"
                   />
                 </div>
                 <div>
@@ -207,7 +235,7 @@ export default function ContactSection() {
                     value={form.email}
                     onChange={(e) => setForm({ ...form, email: e.target.value })}
                     placeholder="jane@example.com"
-                    className="w-full px-4 py-3 rounded-2xl bg-obsidian-900 border border-white/10 text-sm text-white placeholder:text-zinc-500 focus:outline-none focus:border-brand-violet transition-colors"
+                    className="w-full px-4 py-3 rounded-2xl bg-obsidian-900 border border-white/10 text-base sm:text-sm text-white placeholder:text-zinc-500 focus:outline-none focus:border-brand-violet transition-colors"
                   />
                 </div>
               </div>
@@ -225,7 +253,7 @@ export default function ContactSection() {
                   value={form.message}
                   onChange={(e) => setForm({ ...form, message: e.target.value })}
                   placeholder="Share details about your project, audit, or inquiry..."
-                  className="w-full px-4 py-3 rounded-2xl bg-obsidian-900 border border-white/10 text-sm text-white placeholder:text-zinc-500 focus:outline-none focus:border-brand-violet transition-colors resize-none"
+                  className="w-full px-4 py-3 rounded-2xl bg-obsidian-900 border border-white/10 text-base sm:text-sm text-white placeholder:text-zinc-500 focus:outline-none focus:border-brand-violet transition-colors resize-none"
                 />
               </div>
 
