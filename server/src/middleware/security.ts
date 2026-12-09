@@ -112,7 +112,7 @@ export function requireNewsletterSecret(req: Request, res: Response, next: NextF
     res.status(503).json({ error: 'Newsletter dispatch secret is not configured.' });
     return;
   }
-  const incoming = String(req.header('x-api-secret') || '');
+  const incoming = String(req.header('x-newsletter-secret') || req.header('x-api-secret') || '');
   if (!timingSafeCompare(incoming, env.newsletterApiSecret)) {
     res.status(401).json({ error: 'Unauthorized' });
     return;

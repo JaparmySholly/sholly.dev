@@ -690,7 +690,9 @@ describe('CAPTCHA Expiry & Admin Security Enforcement', () => {
 
   it('rejects invalid admin credentials on all protected admin routes and rate-limits contact', async () => {
     const prevAdmin = env.adminApiSecret;
+    const prevNewsletter = env.newsletterApiSecret;
     env.adminApiSecret = 'test-super-secret-admin-key-32chars!';
+    env.newsletterApiSecret = 'test-newsletter-secret-32chars!';
     const app = createApp();
     const server = http.createServer(app);
     await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
@@ -721,12 +723,27 @@ describe('CAPTCHA Expiry & Admin Security Enforcement', () => {
       });
       assert.equal(r4.status, 401);
 
-      // Cron queue endpoint rejects missing/wrong newsletter secret
+      // Cron queue endpoint rejects wrong x-newsletter-secret & legacy x-api-secret with 401
       const rCron = await fetch(`${base}/api/newsletter/process-queue`, {
         method: 'POST',
         headers: { 'x-newsletter-secret': 'wrong-secret' },
       });
       assert.equal(rCron.status, 401);
+
+      const rCronLegacy = await fetch(`${base}/api/newsletter/process-queue`, {
+        method: 'POST',
+        headers: { 'x-api-secret': 'wrong-secret' },
+      });
+      assert.equal(rCronLegacy.status, 401);
+
+      // Missing NEWSLETTER_API_SECRET fails closed with HTTP 503
+      env.newsletterApiSecret = '';
+      const rCronUnconfigured = await fetch(`${base}/api/newsletter/process-queue`, {
+        method: 'POST',
+        headers: { 'x-newsletter-secret': 'any-secret' },
+      });
+      assert.equal(rCronUnconfigured.status, 503);
+      env.newsletterApiSecret = 'test-newsletter-secret-32chars!';
 
       let hit429 = false;
       for (let i = 0; i < 10; i++) {
@@ -743,6 +760,7 @@ describe('CAPTCHA Expiry & Admin Security Enforcement', () => {
       assert.equal(hit429, true, 'Contact rate limiter must return HTTP 429 after threshold');
     } finally {
       env.adminApiSecret = prevAdmin;
+      env.newsletterApiSecret = prevNewsletter;
       await new Promise<void>((resolve) => server.close(() => resolve()));
     }
   });
