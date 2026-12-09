@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Shield,
@@ -11,6 +11,8 @@ import {
   Activity,
   MailWarning,
   Radar,
+  ChevronLeft,
+  ChevronRight,
 } from 'lucide-react';
 import { fetchProjects } from '../lib/api';
 import { FALLBACK_PROJECTS, PROFILE } from '../data/portfolioData';
@@ -20,6 +22,8 @@ export default function ProjectsSection() {
   const [projects, setProjects] = useState<ProjectItem[]>(FALLBACK_PROJECTS);
   const [selected, setSelected] = useState<ProjectItem | null>(null);
   const [activeTab, setActiveTab] = useState<'overview' | 'architecture' | 'stride'>('overview');
+  const [mobileSlide, setMobileSlide] = useState(0);
+  const mobileCarouselRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     fetchProjects()
@@ -48,23 +52,146 @@ export default function ProjectsSection() {
     setActiveTab('overview');
   };
 
+  const featuredList = [primary, tertiary, secondary];
+
+  const handleMobileScroll = () => {
+    const el = mobileCarouselRef.current;
+    if (!el) return;
+    const first = el.firstElementChild as HTMLElement | null;
+    if (!first) return;
+    const step = first.offsetWidth + 14;
+    const idx = Math.round(el.scrollLeft / step);
+    setMobileSlide(Math.max(0, Math.min(featuredList.length - 1, idx)));
+  };
+
+  const scrollToProject = (idx: number) => {
+    const el = mobileCarouselRef.current;
+    if (!el) return;
+    const target = el.children[idx] as HTMLElement | undefined;
+    if (!target) return;
+    el.scrollTo({ left: target.offsetLeft - 16, behavior: 'smooth' });
+    setMobileSlide(idx);
+  };
+
   return (
-    <section id="projects" className="py-16 sm:py-20">
+    <section id="projects" className="py-10 sm:py-16 md:py-20 scroll-mt-20">
       <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
         <motion.div
           initial={{ opacity: 0, y: 16 }}
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true }}
           transition={{ duration: 0.45 }}
-          className="text-center mb-12"
+          className="text-center mb-7 sm:mb-12"
         >
-          <h2 className="text-3xl sm:text-4xl font-semibold tracking-tight text-white">
+          <h2 className="text-2xl sm:text-3xl md:text-4xl font-semibold tracking-tight text-white">
             My Recent Project
           </h2>
+          <p className="md:hidden text-xs text-zinc-400 mt-1.5">
+            Swipe to explore projects or tap any card to inspect its STRIDE threat model.
+          </p>
         </motion.div>
 
-        {/* Asymmetric Bento Grid reproducing template.png */}
-        <div className="space-y-5">
+        {/* Mobile (< md): Compact Horizontal Swipeable Carousel */}
+        <div className="md:hidden space-y-4">
+          <div
+            ref={mobileCarouselRef}
+            onScroll={handleMobileScroll}
+            className="flex gap-3.5 overflow-x-auto snap-x snap-mandatory pb-2 -mx-4 px-4 no-scrollbar"
+            aria-label="Recent security projects"
+          >
+            {featuredList.map((proj) => (
+              <button
+                key={proj.id}
+                type="button"
+                onClick={() => openModal(proj)}
+                className="w-[84vw] max-w-[320px] shrink-0 snap-start text-left surface-deep rounded-2xl p-5 flex flex-col justify-between gap-4 hover:border-brand-purple/40 transition-all"
+              >
+                <div>
+                  <span className="inline-flex items-center gap-1.5 text-[10px] font-mono uppercase tracking-wider text-brand-violet">
+                    <Shield className="w-3.5 h-3.5" />
+                    {proj.category || 'Cybersecurity'}
+                  </span>
+                  <h3 className="text-base font-semibold text-white mt-2 leading-snug line-clamp-2">
+                    {proj.title}
+                  </h3>
+                  <p className="text-xs text-zinc-400 mt-2 leading-relaxed line-clamp-3">
+                    {proj.description}
+                  </p>
+                </div>
+
+                <div className="space-y-3">
+                  <div className="flex flex-wrap gap-1.5">
+                    {proj.tags.slice(0, 3).map((t) => (
+                      <span
+                        key={t}
+                        className="px-2.5 py-0.5 rounded-full text-[10px] font-mono text-zinc-300 bg-white/[0.04] border border-white/10"
+                      >
+                        {t}
+                      </span>
+                    ))}
+                  </div>
+                  <span className="inline-block text-xs font-medium text-brand-violet">
+                    Inspect Architecture &amp; STRIDE &rarr;
+                  </span>
+                </div>
+              </button>
+            ))}
+          </div>
+
+          {/* Mobile Pagination Dots & Arrows */}
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-1.5">
+              {featuredList.map((p, idx) => (
+                <button
+                  key={p.id}
+                  type="button"
+                  onClick={() => scrollToProject(idx)}
+                  aria-label={`View project ${idx + 1} of ${featuredList.length}`}
+                  className={`h-1.5 rounded-full transition-all duration-200 ${
+                    mobileSlide === idx
+                      ? 'w-6 bg-brand-violet'
+                      : 'w-1.5 bg-zinc-400/40 dark:bg-white/20'
+                  }`}
+                />
+              ))}
+              <span className="ml-2 text-[11px] text-zinc-500 font-mono">
+                {mobileSlide + 1}/{featuredList.length}
+              </span>
+            </div>
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => scrollToProject(Math.max(0, mobileSlide - 1))}
+                disabled={mobileSlide === 0}
+                aria-label="Previous project"
+                className="w-8 h-8 rounded-full border border-white/10 flex items-center justify-center text-zinc-300 disabled:opacity-35"
+              >
+                <ChevronLeft className="w-4 h-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() => scrollToProject(Math.min(featuredList.length - 1, mobileSlide + 1))}
+                disabled={mobileSlide === featuredList.length - 1}
+                aria-label="Next project"
+                className="w-8 h-8 rounded-full border border-white/10 flex items-center justify-center text-zinc-300 disabled:opacity-35"
+              >
+                <ChevronRight className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+
+          <a
+            href={PROFILE.socials[0].href}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="btn-template-cta block w-full py-3 rounded-full text-center text-xs font-semibold text-white tracking-wide"
+          >
+            View More on GitHub
+          </a>
+        </div>
+
+        {/* Tablet & Desktop (>= md): Asymmetric Bento Grid preserved intact */}
+        <div className="hidden md:block space-y-5">
           {/* Top Row: 4-col bold headline card + 8-col wide visual showcase card */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
             <motion.div

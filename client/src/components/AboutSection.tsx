@@ -13,15 +13,18 @@ export default function AboutSection() {
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true, amount: 0.2 }}
           transition={{ duration: 0.5 }}
-          className="surface-deep rounded-[28px] p-7 sm:p-10 lg:p-12 shadow-[0_24px_80px_rgba(0,0,0,0.55)]"
+          className="surface-deep rounded-[28px] p-5 sm:p-10 lg:p-12 shadow-[0_24px_80px_rgba(0,0,0,0.55)]"
         >
-          <div className="space-y-8">
+          <div className="space-y-6 sm:space-y-8">
             {/* Top: Full-Width About Me Heading, Bio, Resume & Highlights */}
-            <div className="space-y-4">
+            <div className="space-y-3.5 sm:space-y-4">
               <h2 className="text-2xl sm:text-3xl font-semibold tracking-tight text-white">
                 About Me
               </h2>
-              <p className="text-sm sm:text-[15px] text-zinc-400 leading-[1.78] text-left sm:text-justify sm:hyphens-auto">
+              <p
+                className="text-sm sm:text-[15px] text-zinc-400 leading-[1.78] text-justify hyphens-auto break-words"
+                style={{ textJustify: 'inter-word' }}
+              >
                 {PROFILE.aboutBio}
               </p>
               <div className="pt-2 flex flex-wrap items-center gap-3">

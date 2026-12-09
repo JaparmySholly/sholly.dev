@@ -184,7 +184,7 @@ export default function TestimonialsSection() {
     setActiveIndex((prev) => (prev === testimonials.length - 1 ? 0 : prev + 1));
 
   return (
-    <section id="testimonials" className="py-16 sm:py-20">
+    <section id="testimonials" className="py-10 sm:py-16 md:py-20 scroll-mt-20">
       <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
         {/* Centered Header matching template.png */}
         <motion.div
@@ -209,7 +209,7 @@ export default function TestimonialsSection() {
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true, amount: 0.2 }}
           transition={{ duration: 0.5 }}
-          className="surface-deep rounded-[28px] p-7 sm:p-10 lg:p-12 shadow-[0_24px_80px_rgba(0,0,0,0.55)]"
+          className="surface-deep rounded-[28px] p-5 sm:p-10 lg:p-12 shadow-[0_24px_80px_rgba(0,0,0,0.55)]"
         >
           {loading ? (
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center animate-pulse">
