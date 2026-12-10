@@ -142,7 +142,12 @@ export async function submitContact(payload: {
   message: string;
   captchaToken: string;
   captchaAnswer: string;
-}): Promise<{ success: boolean; message: string }> {
+}): Promise<{
+  success: boolean;
+  saved?: boolean;
+  emailNotified?: boolean;
+  message: string;
+}> {
   return apiFetch('/api/contact', {
     method: 'POST',
     body: JSON.stringify(payload),

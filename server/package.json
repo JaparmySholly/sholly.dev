@@ -16,7 +16,7 @@
     "hash:password": "node scripts/hash-admin-password.mjs",
     "queue:process": "node dist/scripts/processNewsletterQueue.js",
     "typecheck": "tsc --noEmit",
-    "test": "tsx --test tests/api.test.ts tests/newsletter-and-security.test.ts tests/testimonials.test.ts tests/e2e-workflows.test.ts tests/blog-upload.test.ts"
+    "test": "tsx --test tests/api.test.ts tests/newsletter-and-security.test.ts tests/testimonials.test.ts tests/e2e-workflows.test.ts tests/blog-upload.test.ts tests/contact-delivery.test.ts"
   },
   "dependencies": {
     "@prisma/client": "^6.6.0",

@@ -75,7 +75,7 @@ export const env = {
     168,
     Math.max(1, Number(process.env.CONFIRMATION_TOKEN_TTL_HOURS) || 24)
   ),
-  newsletterFromEmail: process.env.NEWSLETTER_FROM_EMAIL || 'insights@japarmysholly.dev',
-  contactFromEmail: process.env.CONTACT_FROM_EMAIL || 'portfolio@japarmysholly.dev',
-  contactToEmail: process.env.CONTACT_TO_EMAIL || 'japarmysholly@gmail.com',
+  newsletterFromEmail: process.env.NEWSLETTER_FROM_EMAIL || 'info@japarmysholly.dev',
+  contactFromEmail: process.env.CONTACT_FROM_EMAIL || 'info@japarmysholly.dev',
+  contactToEmail: process.env.CONTACT_TO_EMAIL || 'info@japarmysholly.dev',
 };

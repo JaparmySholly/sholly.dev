@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { PROFILE } from '../data/portfolioData';
 import { fetchCaptcha, submitContact } from '../lib/api';
+import { resolveContactFeedback, type ContactFeedbackState } from '../lib/contactFeedback';
 import type { CaptchaChallenge } from '../types';
 
 export default function ContactSection() {
@@ -22,7 +23,7 @@ export default function ContactSection() {
   const [copied, setCopied] = useState(false);
   const [pgpOpenMobile, setPgpOpenMobile] = useState(false);
   const [submitting, setSubmitting] = useState(false);
-  const [feedback, setFeedback] = useState<{ type: 'idle' | 'success' | 'error'; text: string }>({
+  const [feedback, setFeedback] = useState<ContactFeedbackState>({
     type: 'idle',
     text: '',
   });
@@ -73,8 +74,11 @@ export default function ContactSection() {
         captchaAnswer,
       });
 
-      setFeedback({ type: 'success', text: res.message });
-      setForm({ name: '', email: '', message: '' });
+      const nextFeedback = resolveContactFeedback(res);
+      setFeedback(nextFeedback);
+      if (nextFeedback.type === 'success' || nextFeedback.type === 'warning') {
+        setForm({ name: '', email: '', message: '' });
+      }
       setCaptchaAnswer('');
       await loadCaptcha();
     } catch (err) {
@@ -289,10 +293,13 @@ export default function ContactSection() {
 
               {feedback.type !== 'idle' && (
                 <div
+                  role={feedback.type === 'error' ? 'alert' : 'status'}
                   className={`px-4 py-3 rounded-2xl text-xs sm:text-sm border ${
                     feedback.type === 'success'
                       ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300'
-                      : 'bg-red-500/10 border-red-500/30 text-red-300'
+                      : feedback.type === 'warning'
+                        ? 'bg-amber-500/10 border-amber-500/35 text-amber-300'
+                        : 'bg-red-500/10 border-red-500/30 text-red-300'
                   }`}
                 >
                   {feedback.text}

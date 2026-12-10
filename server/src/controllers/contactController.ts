@@ -21,6 +21,8 @@ export async function postContact(req: Request, res: Response, next: NextFunctio
     });
     res.status(result.statusCode).json({
       success: result.success,
+      saved: result.saved,
+      emailNotified: result.emailNotified,
       message: result.message,
     });
   } catch (err) {

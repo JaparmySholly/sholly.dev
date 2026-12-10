@@ -24,6 +24,8 @@ export async function submitContactMessage(
   deps: ContactDeps = {}
 ): Promise<{
   success: boolean;
+  saved: boolean;
+  emailNotified: boolean;
   statusCode: number;
   message: string;
   id?: string;
@@ -36,6 +38,8 @@ export async function submitContactMessage(
   if (!captchaCheck.valid) {
     return {
       success: false,
+      saved: false,
+      emailNotified: false,
       statusCode: 400,
       message: captchaCheck.reason || 'Security verification failed.',
     };
@@ -43,7 +47,7 @@ export async function submitContactMessage(
 
   const normalizedEmail = normalizeEmail(input.email);
 
-  // 2. Store contact submission securely in MySQL
+  // 2. Store contact submission securely in MySQL before attempting email delivery
   const record = await db.contactMessage.create({
     data: {
       name: input.name.trim(),
@@ -75,15 +79,34 @@ export async function submitContactMessage(
       where: { id: record.id },
       data: { emailNotified: true },
     });
-  } else if (!emailResult.skipped) {
-    console.error('[contactService] Notification email failed:', emailResult.error);
+
+    return {
+      success: true,
+      saved: true,
+      emailNotified: true,
+      statusCode: 201,
+      id: record.id,
+      message: 'Your message has been transmitted successfully. I will respond shortly.',
+    };
   }
 
+  // Email delivery failed or transport unavailable: preserve the saved MySQL record
+  // with emailNotified=false and return a distinct, honest warning response (HTTP 202)
+  // so visitors never receive a false success and are not prompted to double-submit.
+  console.error(
+    '[contactService] Notification email failed for saved contact record',
+    record.id,
+    emailResult.error || (emailResult.skipped ? 'Email transport not configured' : 'Unknown delivery error')
+  );
+
   return {
-    success: true,
-    statusCode: 201,
+    success: false,
+    saved: true,
+    emailNotified: false,
+    statusCode: 202,
     id: record.id,
-    message: 'Your message has been transmitted successfully. I will respond shortly.',
+    message:
+      'Your enquiry has been saved, so you do not need to submit it again. However, the instant email notification could not be delivered right now. If your matter is urgent, you can also reach me directly at info@japarmysholly.dev.',
   };
 }
 
