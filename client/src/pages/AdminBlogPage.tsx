@@ -22,6 +22,7 @@ import {
   Loader2,
   RefreshCw,
   Activity,
+  Sparkles,
   X,
 } from 'lucide-react';
 import {
@@ -57,6 +58,8 @@ import {
   adminUploadBlogImage,
 } from '../lib/api';
 import BlogCoverUpload from '../components/BlogCoverUpload';
+import AdminShollyPanel from '../components/AdminShollyPanel';
+import { clearInMemoryShollyToken } from '../lib/shollyApi';
 import { useTheme } from '../context/ThemeContext';
 import { COLLABORATION_OPTIONS } from '../data/portfolioData';
 import type {
@@ -74,7 +77,7 @@ import type {
   TestimonialStatus,
 } from '../types';
 
-type AdminTab = 'blog' | 'testimonials' | 'projects' | 'contacts' | 'subscribers' | 'campaigns';
+type AdminTab = 'blog' | 'testimonials' | 'projects' | 'contacts' | 'subscribers' | 'campaigns' | 'sholly';
 
 export default function AdminBlogPage() {
   const { theme } = useTheme();
@@ -319,10 +322,12 @@ export default function AdminBlogPage() {
 
   const handleLogout = async () => {
     try {
+      clearInMemoryShollyToken();
       await adminLogout(csrfToken);
     } catch {
       // Clear local state regardless
     } finally {
+      clearInMemoryShollyToken();
       setCsrfToken('');
       setAdminEmail('');
       setAuthenticated(false);
@@ -794,7 +799,8 @@ export default function AdminBlogPage() {
     return true;
   });
 
-  const tabs: { id: AdminTab; label: string; count: number; icon: typeof FileText; badge?: number }[] = [
+  const tabs: { id: AdminTab; label: string; count?: number; icon: typeof FileText; badge?: number }[] = [
+    { id: 'sholly', label: 'SHOLLY AI', icon: Sparkles },
     { id: 'blog', label: 'Blog', count: posts.length, icon: FileText },
     {
       id: 'testimonials',
@@ -856,7 +862,7 @@ export default function AdminBlogPage() {
               }`}
             >
               <Icon className="w-3.5 h-3.5" />
-              {tab.label} ({tab.count})
+              {tab.label}{typeof tab.count === 'number' ? ` (${tab.count})` : ''}
               {tab.badge ? (
                 <span className="px-1.5 py-0.5 rounded-full text-[10px] bg-amber-500/20 text-amber-300">
                   {tab.badge}
@@ -2128,6 +2134,8 @@ export default function AdminBlogPage() {
           )}
         </div>
       )}
+
+      {activeTab === 'sholly' && <AdminShollyPanel csrfToken={csrfToken} />}
     </main>
   );
 }

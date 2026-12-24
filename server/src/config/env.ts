@@ -51,6 +51,9 @@ export const env = {
   adminEmail: (process.env.ADMIN_EMAIL || '').trim().toLowerCase(),
   adminPasswordHash: (process.env.ADMIN_PASSWORD_HASH || '').trim(),
   adminApiSecret: process.env.ADMIN_API_SECRET || '',
+  blogIntegrationSecret: (process.env.BLOG_INTEGRATION_SECRET || '').trim(),
+  shollyApiBaseUrl: (process.env.SHOLLY_API_BASE_URL || '').trim().replace(/\/+$/, ''),
+  shollyAdminBridgeSecret: (process.env.SHOLLY_ADMIN_BRIDGE_SECRET || '').trim(),
   newsletterApiSecret: process.env.NEWSLETTER_API_SECRET || '',
   resendApiKey: process.env.RESEND_API_KEY || '',
   emailProvider: (

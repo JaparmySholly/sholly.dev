@@ -1,18 +1,17 @@
 /**
- * Authenticated client for the private SHOLLY AI backend.
+ * Private Admin-only API client for the SHOLLY AI backend.
  *
  * Security invariants:
- * - Zero API keys, database credentials, or admin secrets are stored in the bundle.
- * - Session token is obtained only via owner email/password login against SHOLLY's
- *   /api/v1/auth/login endpoint and stored strictly in sessionStorage (cleared on logout/401).
- * - Uses Authorization: Bearer <token> for reliable cross-origin HTTPS communication
- *   with strict Origin/CORS enforcement on the SHOLLY FastAPI backend.
+ * - Zero API keys, database credentials, or signing secrets in frontend code.
+ * - Bridged owner Bearer token is held STRICTLY in module memory (never written to
+ *   localStorage or sessionStorage) to minimize XSS exposure and prevent cross-tab reuse.
+ * - On page refresh inside /admin, the HttpOnly Portfolio admin_session transparently
+ *   re-exchanges a fresh 30-second single-use bridge code without prompting for a second login.
+ * - Cleared immediately on Admin logout, 401 expiry, or page unload.
  */
 
-const TOKEN_STORAGE_KEY = 'sholly_portfolio_session_token_v1';
+let inMemoryShollyToken: string | null = null;
 
-// In dev, empty VITE_SHOLLY_API_URL falls back to Vite's /sholly-api proxy (-> 127.0.0.1:8100).
-// In production, set VITE_SHOLLY_API_URL to the HTTPS origin of the SHOLLY backend.
 export function getShollyApiBase(): string {
   const configured = (import.meta.env.VITE_SHOLLY_API_URL as string | undefined)?.trim();
   if (configured) {
@@ -28,24 +27,12 @@ export function isShollyBackendConfigured(): boolean {
   return Boolean(getShollyApiBase());
 }
 
-export function getStoredShollyToken(): string | null {
-  try {
-    return sessionStorage.getItem(TOKEN_STORAGE_KEY);
-  } catch {
-    return null;
-  }
+export function hasInMemoryShollyToken(): boolean {
+  return Boolean(inMemoryShollyToken);
 }
 
-export function setStoredShollyToken(token: string | null): void {
-  try {
-    if (token) {
-      sessionStorage.setItem(TOKEN_STORAGE_KEY, token);
-    } else {
-      sessionStorage.removeItem(TOKEN_STORAGE_KEY);
-    }
-  } catch {
-    // ignore storage quota/privacy mode errors
-  }
+export function clearInMemoryShollyToken(): void {
+  inMemoryShollyToken = null;
 }
 
 export class ShollyApiError extends Error {
@@ -123,11 +110,10 @@ async function shollyFetch<T>(
   if (options.body !== undefined) {
     headers['Content-Type'] = 'application/json';
   }
-  const token = getStoredShollyToken();
-  if (token) {
-    headers['Authorization'] = `Bearer ${token}`;
+  if (inMemoryShollyToken) {
+    headers['Authorization'] = `Bearer ${inMemoryShollyToken}`;
   } else if (options.requireAuth !== false) {
-    throw new ShollyApiError(401, 'Not authenticated.');
+    throw new ShollyApiError(401, 'Not authenticated with SHOLLY AI.');
   }
 
   let res: Response;
@@ -139,11 +125,11 @@ async function shollyFetch<T>(
       signal: options.signal,
     });
   } catch {
-    throw new ShollyApiError(0, 'Unable to reach the SHOLLY AI backend. Check connection or server status.');
+    throw new ShollyApiError(0, 'Unable to reach the SHOLLY AI backend.');
   }
 
   if (res.status === 401) {
-    setStoredShollyToken(null);
+    inMemoryShollyToken = null;
   }
 
   if (res.status === 204) {
@@ -162,71 +148,71 @@ async function shollyFetch<T>(
   return payload as T;
 }
 
-export async function shollyLogin(email: string, password: string): Promise<ShollyUser> {
+export async function shollyRedeemBridgeCode(exchangeCode: string): Promise<ShollyUser> {
   const data = await shollyFetch<{
     access_token: string;
     expires_at: string;
     user: ShollyUser;
-  }>('/api/v1/auth/login', {
+  }>('/api/v1/auth/bridge/redeem', {
     method: 'POST',
-    body: { email, password },
+    body: { exchange_code: exchangeCode },
     requireAuth: false,
   });
 
   if (!data.user?.is_owner) {
-    setStoredShollyToken(null);
+    inMemoryShollyToken = null;
     throw new ShollyApiError(403, 'Owner privileges are required to access SHOLLY AI.');
   }
-  setStoredShollyToken(data.access_token);
+  inMemoryShollyToken = data.access_token;
   return data.user;
 }
 
 export async function shollyCheckSession(): Promise<ShollyUser | null> {
-  if (!getStoredShollyToken()) return null;
+  if (!inMemoryShollyToken) return null;
   try {
     const user = await shollyFetch<ShollyUser>('/api/v1/auth/me');
     if (!user.is_owner) {
-      setStoredShollyToken(null);
+      inMemoryShollyToken = null;
       return null;
     }
     return user;
   } catch {
-    setStoredShollyToken(null);
+    inMemoryShollyToken = null;
     return null;
   }
 }
 
 export async function shollyLogout(): Promise<void> {
   try {
-    if (getStoredShollyToken()) {
+    if (inMemoryShollyToken) {
       await shollyFetch('/api/v1/auth/logout', { method: 'POST' });
     }
   } catch {
-    // Always clear local token even if backend is unreachable
+    // Always clear in-memory token even if backend is unreachable
   } finally {
-    setStoredShollyToken(null);
+    inMemoryShollyToken = null;
   }
 }
 
 export async function shollyListConversations(): Promise<ShollyConversation[]> {
-  return shollyFetch<ShollyConversation[]>('/api/v1/conversations?archived=false&limit=30');
+  return shollyFetch<ShollyConversation[]>('/api/v1/conversations?archived=false&limit=40');
 }
 
 export async function shollyCreateConversation(title?: string): Promise<ShollyConversation> {
   return shollyFetch<ShollyConversation>('/api/v1/conversations', {
     method: 'POST',
-    body: { title: title || 'Portfolio Assistant' },
+    body: { title: title || 'Admin Chief of Staff' },
   });
 }
 
 export async function shollyListMessages(conversationId: string): Promise<ShollyMessage[]> {
   return shollyFetch<ShollyMessage[]>(
-    `/api/v1/conversations/${encodeURIComponent(conversationId)}/messages?limit=100`
+    `/api/v1/conversations/${encodeURIComponent(conversationId)}/messages?limit=150`
   );
 }
 
 export async function shollyGetNotifications(): Promise<ShollyNotificationFeed> {
-  return shollyFetch<ShollyNotificationFeed>('/api/v1/notifications?limit=15');
+  return shollyFetch<ShollyNotificationFeed>('/api/v1/notifications?limit=20');
 }
 
 export async function shollyMarkAlertRead(alertId: string): Promise<void> {
@@ -242,15 +228,14 @@ export async function* shollyStreamMessage(
   options: { clientMessageId?: string; signal?: AbortSignal } = {}
 ): AsyncGenerator<ShollyStreamEvent, void, unknown> {
   const base = getShollyApiBase();
-  const token = getStoredShollyToken();
-  if (!base || !token) {
+  if (!base || !inMemoryShollyToken) {
     throw new ShollyApiError(401, 'Authentication required.');
   }
 
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
     Accept: 'text/event-stream',
-    Authorization: `Bearer ${token}`,
+    Authorization: `Bearer ${inMemoryShollyToken}`,
   };
   if (options.clientMessageId) {
     headers['Idempotency-Key'] = options.clientMessageId;
@@ -271,8 +256,8 @@ export async function* shollyStreamMessage(
   );
 
   if (res.status === 401) {
-    setStoredShollyToken(null);
-    throw new ShollyApiError(401, 'Session expired. Please sign in again.');
+    inMemoryShollyToken = null;
+    throw new ShollyApiError(401, 'SHOLLY session expired. Reconnecting via Admin session…');
   }
   if (!res.ok || !res.body) {
     const payload = await res.json().catch(() => null);

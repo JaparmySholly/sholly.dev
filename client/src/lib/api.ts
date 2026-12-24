@@ -187,6 +187,16 @@ export async function adminLogout(csrfToken: string): Promise<void> {
   });
 }
 
+export async function adminExchangeShollyBridge(
+  csrfToken: string
+): Promise<{ exchangeCode: string; expiresIn: number }> {
+  return apiFetch('/api/admin/sholly-bridge/exchange', {
+    method: 'POST',
+    credentials: 'include',
+    headers: csrfHeaders(csrfToken),
+  });
+}
+
 // Protected admin blog endpoints (authenticated via HttpOnly session cookie + CSRF token)
 export async function adminFetchAllPosts(): Promise<BlogPost[]> {
   const data = await apiFetch<{ posts: BlogPost[] }>('/api/blog/admin/all', {
