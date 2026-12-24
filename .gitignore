@@ -20,3 +20,6 @@ deployment/
 client/dist/
 server/dist/
 server/uploads/
+
+# nested separate SHOLLY AI repository (never track inside portfolio repo)
+SHOLLY AI/

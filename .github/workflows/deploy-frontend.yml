@@ -48,6 +48,8 @@ jobs:
 
       - name: Build production bundle
         working-directory: client
+        env:
+          VITE_SHOLLY_API_URL: ${{ vars.VITE_SHOLLY_API_URL || secrets.VITE_SHOLLY_API_URL }}
         run: npm run build
 
       - name: Verify build artifacts & scan for leaked secrets
@@ -55,7 +57,7 @@ jobs:
           test -f client/dist/index.html
           ls client/dist/assets/*.js >/dev/null
           ls client/dist/assets/*.css >/dev/null
-          if grep -E -q "SMTP_PASS|DATABASE_URL|ADMIN_PASSWORD_HASH|SESSION_SECRET|RESEND_API_KEY|CAPTCHA_SECRET|NEWSLETTER_API_SECRET|\$argon2id\$|mysql://" client/dist/assets/*.js; then
+          if grep -E -q "SMTP_PASS|DATABASE_URL|ADMIN_PASSWORD_HASH|SESSION_SECRET|RESEND_API_KEY|CAPTCHA_SECRET|NEWSLETTER_API_SECRET|GEMINI_API_KEY|GOOGLE_OAUTH_CLIENT_SECRET|GOOGLE_TOKEN_ENCRYPTION_KEY|AUTH_SECRET_KEY|SHOLLY_DB_PASSWORD|\$argon2id\$|mysql://|postgresql://" client/dist/assets/*.js; then
             echo "ERROR: Potential secret detected in client/dist/assets!"
             exit 1
           fi

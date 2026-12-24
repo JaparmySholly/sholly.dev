@@ -2,6 +2,7 @@ import { BrowserRouter, Routes, Route } from 'react-router-dom';
 import { ThemeProvider } from './context/ThemeContext';
 import Navbar from './components/Navbar';
 import Footer from './components/Footer';
+import ShollyAssistantWidget from './components/ShollyAssistantWidget';
 import HomePage from './pages/HomePage';
 import BlogPage from './pages/BlogPage';
 import ArticlePage from './pages/ArticlePage';
@@ -27,6 +28,7 @@ export default function App() {
             </Routes>
           </div>
           <Footer />
+          <ShollyAssistantWidget />
         </div>
       </BrowserRouter>
     </ThemeProvider>
