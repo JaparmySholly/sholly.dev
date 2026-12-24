@@ -57,6 +57,7 @@ export interface ShollyConversation {
   title: string | null;
   channel: string;
   is_archived: boolean;
+  started_at?: string;
   last_message_at: string | null;
   updated_at: string;
 }
@@ -67,6 +68,7 @@ export interface ShollyMessage {
   role: 'user' | 'assistant' | 'system' | 'tool';
   content: string;
   created_at: string;
+  metadata?: Record<string, unknown>;
   extra_metadata?: Record<string, unknown>;
 }
 
@@ -77,6 +79,7 @@ export interface ShollyAlert {
   details: string | null;
   severity: 'info' | 'warning' | 'critical';
   is_read: boolean;
+  is_dismissed?: boolean;
   created_at: string;
 }
 
@@ -86,6 +89,64 @@ export interface ShollyNotificationFeed {
   spoken_enabled: boolean;
   browser_enabled: boolean;
   items: ShollyAlert[];
+}
+
+export interface ShollyReminder {
+  id: string;
+  title: string;
+  notes: string | null;
+  remind_at: string;
+  recurrence: 'none' | 'daily' | 'weekdays' | 'weekly';
+  status: 'pending' | 'triggered' | 'snoozed' | 'completed' | 'dismissed';
+}
+
+export interface ShollyApproval {
+  id: string;
+  action_type: string;
+  description: string;
+  status: string;
+  requested_at: string;
+  decided_at: string | null;
+  decision_note: string | null;
+  last_error: string | null;
+}
+
+export interface ShollyMissionStep {
+  id: string;
+  step_index: number;
+  step_key: string;
+  title: string;
+  status: string;
+  tool_name: string | null;
+  requires_approval: boolean;
+  output_summary: string | null;
+  error_message: string | null;
+}
+
+export interface ShollyMission {
+  id: string;
+  title: string;
+  instruction: string;
+  status: string;
+  final_summary: string | null;
+  error_summary: string | null;
+  progress: {
+    total_steps: number;
+    completed_steps: number;
+    percent: number;
+  };
+  steps?: ShollyMissionStep[];
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ShollyGoogleStatus {
+  configured: boolean;
+  connected: boolean;
+  status: string;
+  google_email: string | null;
+  scopes: string[];
+  redirect_uri: string;
 }
 
 export interface ShollyStreamEvent {
@@ -148,6 +209,8 @@ async function shollyFetch<T>(
   return payload as T;
 }
 
+// --- Auth & Bridge ---
+
 export async function shollyRedeemBridgeCode(exchangeCode: string): Promise<ShollyUser> {
   const data = await shollyFetch<{
     access_token: string;
@@ -194,25 +257,155 @@ export async function shollyLogout(): Promise<void> {
   }
 }
 
-export async function shollyListConversations(): Promise<ShollyConversation[]> {
-  return shollyFetch<ShollyConversation[]>('/api/v1/conversations?archived=false&limit=40');
+// --- Conversations & Multi-Chat ---
+
+export async function shollyListConversations(
+  options: { includeArchived?: boolean; limit?: number } = {}
+): Promise<ShollyConversation[]> {
+  const qs = new URLSearchParams();
+  if (options.includeArchived) {
+    qs.set('include_archived', 'true');
+  } else {
+    qs.set('archived', 'false');
+  }
+  qs.set('limit', String(options.limit ?? 60));
+  return shollyFetch<ShollyConversation[]>(`/api/v1/conversations?${qs.toString()}`);
 }
 
 export async function shollyCreateConversation(title?: string): Promise<ShollyConversation> {
+  // Pass undefined title by default so SHOLLY backend auto-generates a meaningful title
+  // from the first user message.
+  const cleaned = title?.trim();
   return shollyFetch<ShollyConversation>('/api/v1/conversations', {
     method: 'POST',
-    body: { title: title || 'Admin Chief of Staff' },
+    body: cleaned ? { title: cleaned } : {},
+  });
+}
+
+export async function shollyUpdateConversation(
+  id: string,
+  body: { title?: string; is_archived?: boolean }
+): Promise<ShollyConversation> {
+  return shollyFetch<ShollyConversation>(`/api/v1/conversations/${encodeURIComponent(id)}`, {
+    method: 'PATCH',
+    body,
+  });
+}
+
+export async function shollyArchiveConversation(id: string): Promise<ShollyConversation> {
+  return shollyFetch<ShollyConversation>(
+    `/api/v1/conversations/${encodeURIComponent(id)}/archive`,
+    { method: 'POST' }
+  );
+}
+
+export async function shollyRestoreConversation(id: string): Promise<ShollyConversation> {
+  return shollyFetch<ShollyConversation>(
+    `/api/v1/conversations/${encodeURIComponent(id)}/restore`,
+    { method: 'POST' }
+  );
+}
+
+export async function shollyClearConversation(id: string): Promise<{ deleted_messages: number }> {
+  return shollyFetch<{ deleted_messages: number }>(
+    `/api/v1/conversations/${encodeURIComponent(id)}/clear`,
+    { method: 'POST' }
+  );
+}
+
+export async function shollyDeleteConversation(id: string): Promise<void> {
+  await shollyFetch<void>(`/api/v1/conversations/${encodeURIComponent(id)}`, {
+    method: 'DELETE',
   });
 }
 
 export async function shollyListMessages(conversationId: string): Promise<ShollyMessage[]> {
   return shollyFetch<ShollyMessage[]>(
-    `/api/v1/conversations/${encodeURIComponent(conversationId)}/messages?limit=150`
+    `/api/v1/conversations/${encodeURIComponent(conversationId)}/messages?limit=200`
   );
 }
 
+// --- Missions ---
+
+export async function shollyListMissions(): Promise<ShollyMission[]> {
+  return shollyFetch<ShollyMission[]>('/api/v1/missions?limit=30');
+}
+
+export async function shollyGetMission(id: string): Promise<ShollyMission> {
+  return shollyFetch<ShollyMission>(`/api/v1/missions/${encodeURIComponent(id)}`);
+}
+
+export async function shollyCreateMission(instruction: string): Promise<ShollyMission> {
+  return shollyFetch<ShollyMission>('/api/v1/missions', {
+    method: 'POST',
+    body: { instruction },
+  });
+}
+
+export async function shollyStartMission(id: string): Promise<ShollyMission> {
+  return shollyFetch<ShollyMission>(`/api/v1/missions/${encodeURIComponent(id)}/start`, {
+    method: 'POST',
+    body: { background: false },
+  });
+}
+
+export async function shollyResumeMission(id: string): Promise<ShollyMission> {
+  return shollyFetch<ShollyMission>(`/api/v1/missions/${encodeURIComponent(id)}/resume`, {
+    method: 'POST',
+    body: { background: false },
+  });
+}
+
+export async function shollyCancelMission(id: string): Promise<ShollyMission> {
+  return shollyFetch<ShollyMission>(`/api/v1/missions/${encodeURIComponent(id)}/cancel`, {
+    method: 'POST',
+  });
+}
+
+export async function shollyApproveMissionStep(
+  runId: string,
+  stepId: string
+): Promise<ShollyMission> {
+  return shollyFetch<ShollyMission>(
+    `/api/v1/missions/${encodeURIComponent(runId)}/steps/${encodeURIComponent(stepId)}/approve`,
+    { method: 'POST', body: {} }
+  );
+}
+
+export async function shollyRejectMissionStep(
+  runId: string,
+  stepId: string
+): Promise<ShollyMission> {
+  return shollyFetch<ShollyMission>(
+    `/api/v1/missions/${encodeURIComponent(runId)}/steps/${encodeURIComponent(stepId)}/reject`,
+    { method: 'POST', body: {} }
+  );
+}
+
+// --- Approvals ---
+
+export async function shollyListApprovals(): Promise<ShollyApproval[]> {
+  return shollyFetch<ShollyApproval[]>('/api/v1/approvals?limit=40');
+}
+
+export async function shollyApproveApproval(id: string): Promise<ShollyApproval> {
+  return shollyFetch<ShollyApproval>(`/api/v1/approvals/${encodeURIComponent(id)}/approve`, {
+    method: 'POST',
+    body: {},
+  });
+}
+
+export async function shollyRejectApproval(id: string): Promise<ShollyApproval> {
+  return shollyFetch<ShollyApproval>(`/api/v1/approvals/${encodeURIComponent(id)}/reject`, {
+    method: 'POST',
+    body: {},
+  });
+}
+
+// --- Notifications & Reminders ---
+
 export async function shollyGetNotifications(): Promise<ShollyNotificationFeed> {
-  return shollyFetch<ShollyNotificationFeed>('/api/v1/notifications?limit=20');
+  return shollyFetch<ShollyNotificationFeed>('/api/v1/notifications?limit=25');
 }
 
 export async function shollyMarkAlertRead(alertId: string): Promise<void> {
@@ -221,6 +414,66 @@ export async function shollyMarkAlertRead(alertId: string): Promise<void> {
     body: { is_read: true },
   });
 }
+
+export async function shollyDismissAlert(alertId: string): Promise<void> {
+  await shollyFetch(`/api/v1/alerts/${encodeURIComponent(alertId)}`, {
+    method: 'PATCH',
+    body: { is_dismissed: true, is_read: true },
+  });
+}
+
+export async function shollyMarkAllAlertsRead(): Promise<void> {
+  await shollyFetch('/api/v1/alerts/mark-all-read', { method: 'POST' });
+}
+
+export async function shollyListReminders(): Promise<ShollyReminder[]> {
+  return shollyFetch<ShollyReminder[]>('/api/v1/reminders?limit=40');
+}
+
+export async function shollyCreateReminder(body: {
+  title: string;
+  remind_at: string;
+  recurrence?: 'none' | 'daily' | 'weekdays' | 'weekly';
+  notes?: string;
+}): Promise<ShollyReminder> {
+  return shollyFetch<ShollyReminder>('/api/v1/reminders', {
+    method: 'POST',
+    body,
+  });
+}
+
+export async function shollyCompleteReminder(id: string): Promise<ShollyReminder> {
+  return shollyFetch<ShollyReminder>(`/api/v1/reminders/${encodeURIComponent(id)}/complete`, {
+    method: 'POST',
+  });
+}
+
+export async function shollySnoozeReminder(id: string, minutes = 30): Promise<ShollyReminder> {
+  return shollyFetch<ShollyReminder>(`/api/v1/reminders/${encodeURIComponent(id)}/snooze`, {
+    method: 'POST',
+    body: { minutes },
+  });
+}
+
+// --- Google OAuth (Read-Only Calendar & Gmail) ---
+
+export async function shollyGetGoogleStatus(): Promise<ShollyGoogleStatus> {
+  return shollyFetch<ShollyGoogleStatus>('/api/v1/integrations/google/status');
+}
+
+export async function shollyConnectGoogle(): Promise<{ authorization_url: string }> {
+  return shollyFetch<{ authorization_url: string }>('/api/v1/integrations/google/connect', {
+    method: 'POST',
+  });
+}
+
+export async function shollyDisconnectGoogle(): Promise<{ disconnected: boolean }> {
+  return shollyFetch<{ disconnected: boolean }>('/api/v1/integrations/google/disconnect', {
+    method: 'POST',
+  });
+}
+
+// --- Streaming Chat ---
 
 export async function* shollyStreamMessage(
   conversationId: string,
