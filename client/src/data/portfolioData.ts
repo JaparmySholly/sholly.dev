@@ -5,9 +5,9 @@ export const PROFILE = {
   shortName: 'Pamilerin',
   roleHeadline: 'Cybersecurity Engineer & Software Developer',
   heroSubtitle:
-    'I build secure systems, AI-powered threat detection engines, and resilient web applications.',
+    'Designing and developing secure, scalable software solutions across web, mobile, desktop and backend systems, alongside AI-powered threat detection.',
   aboutBio:
-    "I'm Pamilerin Ajagbe, a First-Class Cybersecurity graduate and software engineer with over three years of experience in cybersecurity, digital forensics, threat hunting, and secure software development. I have mentored and supported more than 20 international undergraduate, Master's, and PhD students with academic research and projects. I also design and develop scalable, secure software solutions for businesses and individuals.",
+    "I'm Pamilerin Ajagbe, a First-Class Cybersecurity graduate and software engineer with over three years of experience in cybersecurity, digital forensics, threat hunting, and secure software engineering. I have mentored and supported more than 20 international undergraduate, Master's, and PhD students with academic research and projects. I also design and develop secure, scalable software solutions across web, mobile, desktop, and backend systems using modern technologies.",
   pgpFingerprint: '9F7A C03E 15D4 9110 B4A9 6B3D E99B F124 A0C5 38D1',
   pgpFingerprintLines: ['9F7A C03E 15D4 9110 B4A9', '6B3D E99B F124 A0C5 38D1'],
   resumePath: '/resume.pdf',
@@ -37,7 +37,8 @@ export const HERO_ROLES = [
 
 export const ABOUT_HIGHLIGHTS = [
   {
-    title: 'Build secure full-stack web apps with React, TypeScript, Node.js & Python.',
+    title:
+      'Designing and developing secure, scalable software solutions across web, mobile, desktop and backend systems using modern technologies.',
     href: '#projects',
   },
   {
@@ -86,9 +87,9 @@ export const SKILL_CARDS = [
   },
   {
     id: 'development',
-    title: 'Software Dev',
+    title: 'Software Engineering',
     description:
-      'Full-stack engineering with React, TypeScript, Node.js, Express, Python, and MySQL.',
+      'Secure application development across web, mobile, desktop, and backend systems with React, TypeScript, Node.js, Python, and SQL.',
     featured: false,
   },
   {
@@ -120,11 +121,11 @@ export const SERVICES = [
   },
   {
     id: 'web-dev',
-    title: 'Secure Web & API Development',
+    title: 'Software & Application Engineering',
     featured: false,
     bullets: [
-      'React, TypeScript & Tailwind CSS interfaces',
-      'Node.js, Express & Python REST APIs',
+      'Web, mobile & desktop application development',
+      'Backend engineering, REST APIs & systems integration',
       'MySQL & Prisma database architecture',
     ],
   },

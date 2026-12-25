@@ -4,6 +4,7 @@ import Navbar from './components/Navbar';
 import Footer from './components/Footer';
 import HomePage from './pages/HomePage';
 import BlogPage from './pages/BlogPage';
+import TestimonialsPage from './pages/TestimonialsPage';
 import ArticlePage from './pages/ArticlePage';
 import UnsubscribePage from './pages/UnsubscribePage';
 import ConfirmSubscriptionPage from './pages/ConfirmSubscriptionPage';
@@ -18,6 +19,7 @@ export default function App() {
           <div className="flex-1">
             <Routes>
               <Route path="/" element={<HomePage />} />
+              <Route path="/testimonials" element={<TestimonialsPage />} />
               <Route path="/blog" element={<BlogPage />} />
               <Route path="/blog/:slug" element={<ArticlePage />} />
               <Route path="/confirm-subscription" element={<ConfirmSubscriptionPage />} />

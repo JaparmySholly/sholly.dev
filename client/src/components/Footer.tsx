@@ -96,6 +96,11 @@ export default function Footer() {
                   </a>
                 </li>
                 <li>
+                  <Link to="/testimonials" className="hover:text-white transition-colors">
+                    Testimonials
+                  </Link>
+                </li>
+                <li>
                   <Link to="/blog" className="hover:text-white transition-colors">
                     Blog
                   </Link>

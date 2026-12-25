@@ -22,6 +22,7 @@ const navLinks = [
   { label: 'Experience', href: '/#highlights' },
   { label: 'Projects', href: '/#projects' },
   { label: 'Services', href: '/#services' },
+  { label: 'Testimonials', href: '/testimonials' },
   { label: 'Blog', href: '/blog' },
 ];
 
@@ -46,17 +47,22 @@ export default function Navbar() {
           className="hidden md:flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-white/95 dark:bg-[#15151C]/90 border border-[#E9E4EF] dark:border-[#26262E] shadow-sm dark:shadow-[0_8px_30px_rgba(0,0,0,0.45)]"
         >
           {navLinks.map((item) => {
-            const isBlog = item.href === '/blog';
-            const active = isBlog && location.pathname.startsWith('/blog');
-            if (isBlog) {
+            const isRoute = !item.href.startsWith('/#');
+            const active =
+              isRoute &&
+              (item.href === '/testimonials'
+                ? location.pathname === '/testimonials'
+                : location.pathname.startsWith(item.href));
+            if (isRoute) {
               return (
                 <Link
                   key={item.label}
                   to={item.href}
-                  className={`px-4 py-1.5 rounded-full text-xs font-medium transition-colors ${
+                  aria-current={active ? 'page' : undefined}
+                  className={`px-3.5 py-1.5 rounded-full text-xs font-medium transition-colors ${
                     active
-                      ? 'bg-white/10 text-white'
-                      : 'text-zinc-400 hover:text-white'
+                      ? 'bg-[#873EFF]/15 text-[#873EFF] dark:bg-white/10 dark:text-white'
+                      : 'text-zinc-500 dark:text-zinc-400 hover:text-[#19151F] dark:hover:text-white'
                   }`}
                 >
                   {item.label}
@@ -67,7 +73,7 @@ export default function Navbar() {
               <a
                 key={item.label}
                 href={item.href}
-                className="px-4 py-1.5 rounded-full text-xs font-medium text-zinc-400 hover:text-white transition-colors"
+                className="px-3.5 py-1.5 rounded-full text-xs font-medium text-zinc-500 dark:text-zinc-400 hover:text-[#19151F] dark:hover:text-white transition-colors"
               >
                 {item.label}
               </a>
@@ -120,13 +126,24 @@ export default function Navbar() {
             className="md:hidden overflow-hidden bg-[#FAF9FC]/98 dark:bg-[#0B0B0F]/95 backdrop-blur-xl border-t border-[#E9E4EF] dark:border-white/10 shadow-xl"
           >
             <div className="px-5 py-5 space-y-2">
-              {navLinks.map((item) =>
-                item.href === '/blog' ? (
+              {navLinks.map((item) => {
+                const isRoute = !item.href.startsWith('/#');
+                const active =
+                  isRoute &&
+                  (item.href === '/testimonials'
+                    ? location.pathname === '/testimonials'
+                    : location.pathname.startsWith(item.href));
+                return isRoute ? (
                   <Link
                     key={item.label}
                     to={item.href}
                     onClick={() => setOpen(false)}
-                    className="block px-4 py-2.5 rounded-xl text-sm font-medium text-zinc-300 hover:text-white hover:bg-white/5"
+                    aria-current={active ? 'page' : undefined}
+                    className={`block px-4 py-2.5 rounded-xl text-sm font-medium transition-colors ${
+                      active
+                        ? 'bg-[#873EFF]/15 text-[#873EFF] dark:bg-white/10 dark:text-white'
+                        : 'text-zinc-600 dark:text-zinc-300 hover:text-[#19151F] dark:hover:text-white hover:bg-black/5 dark:hover:bg-white/5'
+                    }`}
                   >
                     {item.label}
                   </Link>
@@ -135,12 +152,12 @@ export default function Navbar() {
                     key={item.label}
                     href={item.href}
                     onClick={() => setOpen(false)}
-                    className="block px-4 py-2.5 rounded-xl text-sm font-medium text-zinc-300 hover:text-white hover:bg-white/5"
+                    className="block px-4 py-2.5 rounded-xl text-sm font-medium text-zinc-600 dark:text-zinc-300 hover:text-[#19151F] dark:hover:text-white hover:bg-black/5 dark:hover:bg-white/5"
                   >
                     {item.label}
                   </a>
-                )
-              )}
+                );
+              })}
               <div className="pt-3 flex flex-col gap-2.5 border-t border-white/10">
                 <a
                   href={PROFILE.resumePath}

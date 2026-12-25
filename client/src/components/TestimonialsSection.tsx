@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Star,
@@ -6,19 +7,11 @@ import {
   ChevronRight,
   MessageSquarePlus,
   X,
-  Upload,
-  RefreshCw,
-  CheckCircle2,
-  Loader2,
+  ArrowUpRight,
 } from 'lucide-react';
-import { COLLABORATION_OPTIONS } from '../data/portfolioData';
-import {
-  fetchApprovedTestimonials,
-  fetchCaptcha,
-  resolveAssetUrl,
-  submitPublicTestimonial,
-} from '../lib/api';
-import type { CaptchaChallenge, PublicTestimonial } from '../types';
+import { fetchApprovedTestimonials, resolveAssetUrl } from '../lib/api';
+import TestimonialForm from './TestimonialForm';
+import type { PublicTestimonial } from '../types';
 
 function getInitials(name: string): string {
   return name
@@ -36,25 +29,6 @@ export default function TestimonialsSection() {
 
   // Modal state
   const [modalOpen, setModalOpen] = useState(false);
-  const [captcha, setCaptcha] = useState<CaptchaChallenge | null>(null);
-  const [captchaAnswer, setCaptchaAnswer] = useState('');
-  const [submitting, setSubmitting] = useState(false);
-  const [submittedMsg, setSubmittedMsg] = useState('');
-  const [formError, setFormError] = useState('');
-
-  const [form, setForm] = useState({
-    name: '',
-    email: '',
-    designation: '',
-    organisation: '',
-    collaborationType: '',
-    message: '',
-    rating: 0,
-    imageData: null as string | null,
-    imagePreviewName: '',
-    consentGiven: false,
-    website: '', // honeypot
-  });
 
   useEffect(() => {
     fetchApprovedTestimonials()
@@ -66,21 +40,8 @@ export default function TestimonialsSection() {
       .finally(() => setLoading(false));
   }, []);
 
-  const loadCaptcha = useCallback(async () => {
-    try {
-      const challenge = await fetchCaptcha();
-      setCaptcha(challenge);
-      setCaptchaAnswer('');
-    } catch {
-      setCaptcha(null);
-    }
-  }, []);
-
   const openModal = () => {
-    setFormError('');
-    setSubmittedMsg('');
     setModalOpen(true);
-    loadCaptcha();
   };
 
   useEffect(() => {
@@ -91,84 +52,6 @@ export default function TestimonialsSection() {
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [modalOpen]);
-
-  const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-
-    if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) {
-      setFormError('Profile image must be a PNG, JPEG, or WebP file.');
-      return;
-    }
-    if (file.size > 1024 * 1024) {
-      setFormError('Profile image must be 1 MB or smaller.');
-      return;
-    }
-
-    const reader = new FileReader();
-    reader.onload = () => {
-      setFormError('');
-      setForm((prev) => ({
-        ...prev,
-        imageData: typeof reader.result === 'string' ? reader.result : null,
-        imagePreviewName: file.name,
-      }));
-    };
-    reader.readAsDataURL(file);
-  };
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setFormError('');
-
-    if (!form.consentGiven) {
-      setFormError('Please confirm consent to publish your testimonial and name.');
-      return;
-    }
-    if (!captcha) {
-      setFormError('Security verification unavailable. Please refresh the challenge.');
-      return;
-    }
-
-    setSubmitting(true);
-    try {
-      const res = await submitPublicTestimonial({
-        name: form.name,
-        email: form.email,
-        designation: form.designation || undefined,
-        organisation: form.organisation || undefined,
-        collaborationType: form.collaborationType || undefined,
-        message: form.message,
-        rating: form.rating > 0 ? form.rating : null,
-        imageData: form.imageData,
-        consentGiven: true,
-        captchaToken: captcha.token,
-        captchaAnswer,
-        website: form.website,
-      });
-
-      setSubmittedMsg(res.message);
-      setForm({
-        name: '',
-        email: '',
-        designation: '',
-        organisation: '',
-        collaborationType: '',
-        message: '',
-        rating: 0,
-        imageData: null,
-        imagePreviewName: '',
-        consentGiven: false,
-        website: '',
-      });
-      setCaptchaAnswer('');
-    } catch (err) {
-      setFormError(err instanceof Error ? err.message : 'Unable to submit testimonial.');
-      await loadCaptcha();
-    } finally {
-      setSubmitting(false);
-    }
-  };
 
   const active = testimonials[activeIndex] || null;
 
@@ -343,14 +226,23 @@ export default function TestimonialsSection() {
                     )}
                   </div>
 
-                  <button
-                    type="button"
-                    onClick={openModal}
-                    className="btn-template-cta inline-flex items-center gap-2 px-5 py-2.5 rounded-full text-xs font-semibold text-white"
-                  >
-                    <MessageSquarePlus className="w-3.5 h-3.5" />
-                    Share Your Experience
-                  </button>
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    <Link
+                      to="/testimonials"
+                      className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full text-xs font-medium text-zinc-300 hover:text-white bg-white/[0.04] hover:bg-white/10 border border-white/10 transition-colors"
+                    >
+                      View All
+                      <ArrowUpRight className="w-3.5 h-3.5" />
+                    </Link>
+                    <button
+                      type="button"
+                      onClick={openModal}
+                      className="btn-template-cta inline-flex items-center gap-2 px-5 py-2.5 rounded-full text-xs font-semibold text-white"
+                    >
+                      <MessageSquarePlus className="w-3.5 h-3.5" />
+                      Share Your Experience
+                    </button>
+                  </div>
                 </div>
               </div>
             </div>
@@ -371,14 +263,23 @@ export default function TestimonialsSection() {
                   software development project? Verified client and student testimonials will appear
                   here once reviewed and approved.
                 </p>
-                <button
-                  type="button"
-                  onClick={openModal}
-                  className="btn-template-cta w-full sm:w-auto justify-center inline-flex items-center gap-2 px-6 py-3 rounded-full text-xs sm:text-sm font-semibold text-white"
-                >
-                  <MessageSquarePlus className="w-4 h-4" />
-                  Leave a Testimonial
-                </button>
+                <div className="flex flex-wrap items-center gap-3">
+                  <button
+                    type="button"
+                    onClick={openModal}
+                    className="btn-template-cta w-full sm:w-auto justify-center inline-flex items-center gap-2 px-6 py-3 rounded-full text-xs sm:text-sm font-semibold text-white"
+                  >
+                    <MessageSquarePlus className="w-4 h-4" />
+                    Leave a Testimonial
+                  </button>
+                  <Link
+                    to="/testimonials"
+                    className="w-full sm:w-auto justify-center inline-flex items-center gap-1.5 px-5 py-3 rounded-full text-xs sm:text-sm font-medium text-zinc-200 hover:text-white bg-white/[0.04] hover:bg-white/10 border border-white/10 transition-colors"
+                  >
+                    Open Testimonials Page
+                    <ArrowUpRight className="w-4 h-4" />
+                  </Link>
+                </div>
               </div>
             </div>
           )}
@@ -415,270 +316,11 @@ export default function TestimonialsSection() {
               </div>
 
               <div className="p-6 overflow-y-auto">
-                {submittedMsg ? (
-                  <div className="py-8 text-center space-y-4">
-                    <div className="w-14 h-14 mx-auto rounded-full bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-400">
-                      <CheckCircle2 className="w-7 h-7" />
-                    </div>
-                    <h4 className="text-xl font-semibold text-white">Thank You!</h4>
-                    <p className="text-sm text-zinc-300 leading-relaxed max-w-md mx-auto">
-                      {submittedMsg}
-                    </p>
-                    <button
-                      type="button"
-                      onClick={() => setModalOpen(false)}
-                      className="btn-template-cta px-6 py-2.5 rounded-full text-xs font-semibold text-white"
-                    >
-                      Close
-                    </button>
-                  </div>
-                ) : (
-                  <form onSubmit={handleSubmit} className="space-y-4">
-                    {/* Honeypot field hidden from real users */}
-                    <input
-                      type="text"
-                      name="website"
-                      tabIndex={-1}
-                      autoComplete="off"
-                      value={form.website}
-                      onChange={(e) => setForm({ ...form, website: e.target.value })}
-                      className="hidden"
-                      aria-hidden="true"
-                    />
-
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                      <div>
-                        <label htmlFor="t-name" className="block text-xs font-medium text-zinc-300 mb-1">
-                          Full Name *
-                        </label>
-                        <input
-                          id="t-name"
-                          type="text"
-                          required
-                          minLength={2}
-                          maxLength={150}
-                          value={form.name}
-                          onChange={(e) => setForm({ ...form, name: e.target.value })}
-                          placeholder="Your full name"
-                          className="w-full px-3.5 py-2.5 rounded-xl bg-obsidian-950 border border-white/10 text-sm text-white placeholder:text-zinc-500 focus:outline-none focus:border-brand-violet"
-                        />
-                      </div>
-                      <div>
-                        <label htmlFor="t-email" className="block text-xs font-medium text-zinc-300 mb-1">
-                          Email Address * <span className="text-zinc-500 font-normal">(kept private)</span>
-                        </label>
-                        <input
-                          id="t-email"
-                          type="email"
-                          required
-                          maxLength={255}
-                          value={form.email}
-                          onChange={(e) => setForm({ ...form, email: e.target.value })}
-                          placeholder="you@example.com"
-                          className="w-full px-3.5 py-2.5 rounded-xl bg-obsidian-950 border border-white/10 text-sm text-white placeholder:text-zinc-500 focus:outline-none focus:border-brand-violet"
-                        />
-                      </div>
-                    </div>
-
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                      <div>
-                        <label htmlFor="t-designation" className="block text-xs font-medium text-zinc-300 mb-1">
-                          Job Title / Role (optional)
-                        </label>
-                        <input
-                          id="t-designation"
-                          type="text"
-                          maxLength={150}
-                          value={form.designation}
-                          onChange={(e) => setForm({ ...form, designation: e.target.value })}
-                          placeholder="e.g. MSc Student, Operations Lead"
-                          className="w-full px-3.5 py-2.5 rounded-xl bg-obsidian-950 border border-white/10 text-sm text-white placeholder:text-zinc-500 focus:outline-none focus:border-brand-violet"
-                        />
-                      </div>
-                      <div>
-                        <label htmlFor="t-org" className="block text-xs font-medium text-zinc-300 mb-1">
-                          Organisation / Company (optional)
-                        </label>
-                        <input
-                          id="t-org"
-                          type="text"
-                          maxLength={180}
-                          value={form.organisation}
-                          onChange={(e) => setForm({ ...form, organisation: e.target.value })}
-                          placeholder="Company or institution"
-                          className="w-full px-3.5 py-2.5 rounded-xl bg-obsidian-950 border border-white/10 text-sm text-white placeholder:text-zinc-500 focus:outline-none focus:border-brand-violet"
-                        />
-                      </div>
-                    </div>
-
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-end">
-                      <div>
-                        <label htmlFor="t-collab" className="block text-xs font-medium text-zinc-300 mb-1">
-                          How We Worked Together (optional)
-                        </label>
-                        <select
-                          id="t-collab"
-                          value={form.collaborationType}
-                          onChange={(e) => setForm({ ...form, collaborationType: e.target.value })}
-                          className="w-full px-3.5 py-2.5 rounded-xl bg-obsidian-950 border border-white/10 text-sm text-white focus:outline-none focus:border-brand-violet"
-                        >
-                          <option value="">Select category</option>
-                          {COLLABORATION_OPTIONS.map((opt) => (
-                            <option key={opt} value={opt}>
-                              {opt}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-
-                      {/* Optional 1-5 Star Rating */}
-                      <div>
-                        <span className="block text-xs font-medium text-zinc-300 mb-1.5">
-                          Rating (optional)
-                        </span>
-                        <div className="flex items-center gap-1.5 py-1.5">
-                          {[1, 2, 3, 4, 5].map((star) => (
-                            <button
-                              key={star}
-                              type="button"
-                              onClick={() =>
-                                setForm((prev) => ({
-                                  ...prev,
-                                  rating: prev.rating === star ? 0 : star,
-                                }))
-                              }
-                              aria-label={`Rate ${star} star${star > 1 ? 's' : ''}`}
-                              className="p-0.5 transition-transform hover:scale-110"
-                            >
-                              <Star
-                                className={`w-5 h-5 ${
-                                  star <= form.rating
-                                    ? 'text-amber-400 fill-amber-400'
-                                    : 'text-zinc-600'
-                                }`}
-                              />
-                            </button>
-                          ))}
-                          {form.rating > 0 && (
-                            <span className="text-xs text-zinc-400 ml-1">{form.rating}/5</span>
-                          )}
-                        </div>
-                      </div>
-                    </div>
-
-                    <div>
-                      <label htmlFor="t-message" className="block text-xs font-medium text-zinc-300 mb-1">
-                        Your Testimonial *
-                      </label>
-                      <textarea
-                        id="t-message"
-                        rows={4}
-                        required
-                        minLength={15}
-                        maxLength={2000}
-                        value={form.message}
-                        onChange={(e) => setForm({ ...form, message: e.target.value })}
-                        placeholder="Share what we worked on and your experience..."
-                        className="w-full px-3.5 py-2.5 rounded-xl bg-obsidian-950 border border-white/10 text-sm text-white placeholder:text-zinc-500 focus:outline-none focus:border-brand-violet resize-none"
-                      />
-                    </div>
-
-                    {/* Optional Profile Image Upload */}
-                    <div>
-                      <span className="block text-xs font-medium text-zinc-300 mb-1">
-                        Profile Image (optional — PNG, JPEG, or WebP, max 1 MB)
-                      </span>
-                      <div className="flex items-center gap-3">
-                        <label className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-obsidian-950 border border-white/10 hover:border-brand-violet/60 text-xs text-zinc-300 cursor-pointer transition-colors">
-                          <Upload className="w-3.5 h-3.5 text-brand-violet" />
-                          <span>{form.imagePreviewName || 'Upload photo'}</span>
-                          <input
-                            type="file"
-                            accept="image/png,image/jpeg,image/webp"
-                            onChange={handleImageUpload}
-                            className="hidden"
-                          />
-                        </label>
-                        {form.imageData && (
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setForm((prev) => ({
-                                ...prev,
-                                imageData: null,
-                                imagePreviewName: '',
-                              }))
-                            }
-                            className="text-xs text-zinc-400 hover:text-white"
-                          >
-                            Remove
-                          </button>
-                        )}
-                      </div>
-                    </div>
-
-                    {/* Server-Signed Math CAPTCHA */}
-                    <div>
-                      <label htmlFor="t-captcha" className="block text-xs font-medium text-zinc-300 mb-1">
-                        Security Verification *
-                      </label>
-                      <div className="flex items-center gap-3 px-3.5 py-2 rounded-xl bg-obsidian-950 border border-white/10 focus-within:border-brand-violet">
-                        <span className="text-sm font-mono font-semibold text-brand-violet whitespace-nowrap">
-                          {captcha ? `${captcha.question} =` : 'Loading...'}
-                        </span>
-                        <input
-                          id="t-captcha"
-                          type="text"
-                          inputMode="numeric"
-                          required
-                          value={captchaAnswer}
-                          onChange={(e) => setCaptchaAnswer(e.target.value)}
-                          placeholder="Answer"
-                          className="w-full bg-transparent text-sm font-mono text-white focus:outline-none"
-                        />
-                        <button
-                          type="button"
-                          onClick={loadCaptcha}
-                          aria-label="Refresh math verification"
-                          className="p-1 rounded-lg text-zinc-400 hover:text-white hover:bg-white/10"
-                        >
-                          <RefreshCw className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-                    </div>
-
-                    {/* Consent Checkbox */}
-                    <label className="flex items-start gap-2.5 text-xs text-zinc-300 cursor-pointer pt-1">
-                      <input
-                        type="checkbox"
-                        required
-                        checked={form.consentGiven}
-                        onChange={(e) => setForm({ ...form, consentGiven: e.target.checked })}
-                        className="mt-0.5 accent-brand-purple"
-                      />
-                      <span>
-                        I confirm that I give permission for my testimonial, name, and optional
-                        role/organisation to be published on this portfolio. My email will remain
-                        private.
-                      </span>
-                    </label>
-
-                    {formError && (
-                      <div className="p-3 rounded-xl bg-red-500/10 border border-red-500/30 text-xs text-red-300">
-                        {formError}
-                      </div>
-                    )}
-
-                    <button
-                      type="submit"
-                      disabled={submitting || !captcha}
-                      className="btn-template-cta w-full py-3 rounded-full text-sm font-semibold text-white inline-flex items-center justify-center gap-2 disabled:opacity-50"
-                    >
-                      {submitting ? <Loader2 className="w-4 h-4 animate-spin" /> : null}
-                      {submitting ? 'Submitting...' : 'Submit Testimonial for Review'}
-                    </button>
-                  </form>
-                )}
+                <TestimonialForm
+                  idPrefix="modal-t"
+                  onSuccessClose={() => setModalOpen(false)}
+                  closeLabel="Close"
+                />
               </div>
             </motion.div>
           </div>
