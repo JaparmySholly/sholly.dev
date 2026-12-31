@@ -16,7 +16,8 @@ export type AudioPlaybackState =
 
 type StateListener = (state: AudioPlaybackState) => void;
 
-const MUTED_SESSION_KEY = 'ny2027-audio-muted';
+const EXPLICIT_MUTE_SESSION_KEY = 'ny2027-audio-explicit-mute';
+const LEGACY_AUDIO_KEYS = ['ny2027-audio-muted', 'ny2027-audio-enabled'];
 
 // Warm celebratory harmonic progression (Cmaj9 -> Am9 -> Fmaj9 -> G6)
 const CHORD_PROGRESSION: number[][] = [
@@ -48,6 +49,24 @@ class NewYearAmbientAudio {
   private listeners = new Set<StateListener>();
   private startInFlight: Promise<AudioPlaybackState> | null = null;
   private stateChangeHandler: (() => void) | null = null;
+  private migratedLegacyKeys = false;
+
+  private clearLegacyAudioKeys(): void {
+    if (this.migratedLegacyKeys || typeof window === 'undefined') return;
+    this.migratedLegacyKeys = true;
+    for (const key of LEGACY_AUDIO_KEYS) {
+      try {
+        window.sessionStorage.removeItem(key);
+      } catch {
+        // Ignore storage restrictions
+      }
+      try {
+        window.localStorage.removeItem(key);
+      } catch {
+        // Ignore storage restrictions
+      }
+    }
+  }
 
   public isSupported(): boolean {
     if (typeof window === 'undefined') return false;
@@ -84,16 +103,22 @@ class NewYearAmbientAudio {
   }
 
   public getSessionMuted(): boolean {
+    this.clearLegacyAudioKeys();
     try {
-      return window.sessionStorage.getItem(MUTED_SESSION_KEY) === 'true';
+      return window.sessionStorage.getItem(EXPLICIT_MUTE_SESSION_KEY) === 'true';
     } catch {
       return false;
     }
   }
 
   private setSessionMuted(muted: boolean): void {
+    this.clearLegacyAudioKeys();
     try {
-      window.sessionStorage.setItem(MUTED_SESSION_KEY, muted ? 'true' : 'false');
+      if (muted) {
+        window.sessionStorage.setItem(EXPLICIT_MUTE_SESSION_KEY, 'true');
+      } else {
+        window.sessionStorage.removeItem(EXPLICIT_MUTE_SESSION_KEY);
+      }
     } catch {
       // Ignore storage restrictions in private browsing
     }
@@ -123,9 +148,14 @@ class NewYearAmbientAudio {
 
       this.stateChangeHandler = () => {
         if (!this.ctx) return;
-        if (this.ctx.state === 'running' && this.isPlaying) {
-          this.setState('playing');
-        } else if (this.ctx.state !== 'running' && this.isPlaying) {
+        if (this.ctx.state === 'running') {
+          if (this.isPlaying) {
+            this.setState('playing');
+          } else if (!this.getSessionMuted()) {
+            // If audio hardware finishes resuming slightly after initial timeout, start immediately
+            this.beginLoops(false);
+          }
+        } else if (this.isPlaying) {
           this.isPlaying = false;
           this.stopLoops();
           this.setState(this.getSessionMuted() ? 'muted' : 'blocked');
