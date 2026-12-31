@@ -82,17 +82,19 @@ export default function NewYear2027Page() {
   }, []);
 
   // When browser autoplay policies block initial playback (or while initial attempt is pending),
-  // unlock silently on the visitor's first natural interaction anywhere on the page.
+  // unlock silently on the visitor's first valid interaction anywhere on the page.
+  // Never permanently lock out if an earlier event (e.g., pointerdown/touchstart on iOS) wasn't
+  // accepted as an audio-unlock gesture — allow touchend/click on the same tap to unlock immediately.
   useEffect(() => {
     if (audioState !== 'idle' && audioState !== 'blocked') return;
 
-    let handled = false;
     const handleFirstGesture = (event: Event) => {
-      if (handled) return;
+      if (newYearAudio.isCurrentlyPlaying() || newYearAudio.getSessionMuted()) {
+        return;
+      }
       const target = event.target as HTMLElement | null;
       // Let the explicit mute/unmute toggle handle its own click without double-triggering
       if (target?.closest('[data-audio-toggle="true"]')) return;
-      handled = true;
       void newYearAudio.enableFromGesture(false);
     };
 
@@ -100,7 +102,7 @@ export default function NewYear2027Page() {
       capture: true,
       passive: true,
     });
-    window.addEventListener('touchstart', handleFirstGesture, {
+    window.addEventListener('touchend', handleFirstGesture, {
       capture: true,
       passive: true,
     });
@@ -109,7 +111,7 @@ export default function NewYear2027Page() {
 
     return () => {
       window.removeEventListener('pointerdown', handleFirstGesture, true);
-      window.removeEventListener('touchstart', handleFirstGesture, true);
+      window.removeEventListener('touchend', handleFirstGesture, true);
       window.removeEventListener('click', handleFirstGesture, true);
       window.removeEventListener('keydown', handleFirstGesture, true);
     };
