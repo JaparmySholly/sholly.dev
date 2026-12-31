@@ -104,11 +104,13 @@ export default function NewYear2027Page() {
       capture: true,
       passive: true,
     });
+    window.addEventListener('click', handleFirstGesture, { capture: true });
     window.addEventListener('keydown', handleFirstGesture, { capture: true });
 
     return () => {
       window.removeEventListener('pointerdown', handleFirstGesture, true);
       window.removeEventListener('touchstart', handleFirstGesture, true);
+      window.removeEventListener('click', handleFirstGesture, true);
       window.removeEventListener('keydown', handleFirstGesture, true);
     };
   }, [audioState]);

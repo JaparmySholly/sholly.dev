@@ -1,7 +1,7 @@
 /**
  * Original Web Audio API ambient celebration soundscape ("Midnight Champagne").
  * - Attempts immediate playback on page load (respecting browser autoplay policies).
- * - Uses a single AudioContext and single loop schedule (no duplicate playback).
+ * - Uses a single AudioContext, soft compressor, and single loop schedule (no duplicate playback).
  * - Resumes cleanly on first valid user gesture when browser blocks autoplay.
  * - Never restarts abruptly when already playing across section transitions.
  * - Remembers explicit mute choice for the current session (never auto-unmutes).
@@ -26,14 +26,22 @@ const CHORD_PROGRESSION: number[][] = [
   [98.0, 196.0, 246.94, 293.66, 329.63],   // G6
 ];
 
-// Gentle pentatonic celesta shimmer notes
+// Gentle celebratory celesta/harp melody motifs per chord
+const MELODY_MOTIFS: number[][] = [
+  [523.25, 659.25, 783.99, 987.77], // C5 E5 G5 B5
+  [440.0, 523.25, 659.25, 783.99],  // A4 C5 E5 G5
+  [523.25, 659.25, 880.0, 783.99],  // C5 E5 A5 G5
+  [587.33, 659.25, 783.99, 1046.5], // D5 E5 G5 C6
+];
+
+// Gentle pentatonic celesta shimmer notes for fireworks
 const SHIMMER_NOTES = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5];
 
 class NewYearAmbientAudio {
   private ctx: AudioContext | null = null;
   private masterGain: GainNode | null = null;
+  private compressor: DynamicsCompressorNode | null = null;
   private chordTimer: number | null = null;
-  private shimmerTimer: number | null = null;
   private chordIndex = 0;
   private isPlaying = false;
   private state: AudioPlaybackState = 'idle';
@@ -101,7 +109,17 @@ class NewYearAmbientAudio {
       this.ctx = new AudioCtx();
       this.masterGain = this.ctx.createGain();
       this.masterGain.gain.setValueAtTime(0.0001, this.ctx.currentTime);
-      this.masterGain.connect(this.ctx.destination);
+
+      // Gentle master compressor keeps the soundtrack warm, clearly audible, and free of clipping
+      this.compressor = this.ctx.createDynamicsCompressor();
+      this.compressor.threshold.setValueAtTime(-14, this.ctx.currentTime);
+      this.compressor.knee.setValueAtTime(18, this.ctx.currentTime);
+      this.compressor.ratio.setValueAtTime(3, this.ctx.currentTime);
+      this.compressor.attack.setValueAtTime(0.01, this.ctx.currentTime);
+      this.compressor.release.setValueAtTime(0.2, this.ctx.currentTime);
+
+      this.masterGain.connect(this.compressor);
+      this.compressor.connect(this.ctx.destination);
 
       this.stateChangeHandler = () => {
         if (!this.ctx) return;
@@ -118,15 +136,18 @@ class NewYearAmbientAudio {
     return this.ctx;
   }
 
-  private playPadChord(frequencies: number[]): void {
+  private playBar(chordIdx: number): void {
     if (!this.ctx || !this.masterGain || !this.isPlaying) return;
+    const frequencies = CHORD_PROGRESSION[chordIdx];
+    const motif = MELODY_MOTIFS[chordIdx];
     const now = this.ctx.currentTime;
-    const duration = 6.2;
+    const duration = 5.6;
 
+    // Warm lush pad bed (clearly audible without harshness)
     const filter = this.ctx.createBiquadFilter();
     filter.type = 'lowpass';
-    filter.frequency.setValueAtTime(680, now);
-    filter.Q.setValueAtTime(0.7, now);
+    filter.frequency.setValueAtTime(1450, now);
+    filter.Q.setValueAtTime(0.65, now);
     filter.connect(this.masterGain);
 
     frequencies.forEach((freq, idx) => {
@@ -138,10 +159,10 @@ class NewYearAmbientAudio {
       osc.frequency.setValueAtTime(freq, now);
       osc.detune.setValueAtTime((idx - 2) * 3.5, now);
 
-      const peak = idx === 0 ? 0.055 : 0.024;
+      const peak = idx === 0 ? 0.18 : 0.095;
       noteGain.gain.setValueAtTime(0.0001, now);
-      noteGain.gain.exponentialRampToValueAtTime(peak, now + 1.8);
-      noteGain.gain.exponentialRampToValueAtTime(peak * 0.72, now + 4.4);
+      noteGain.gain.exponentialRampToValueAtTime(peak, now + 0.45);
+      noteGain.gain.exponentialRampToValueAtTime(peak * 0.78, now + 3.8);
       noteGain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
 
       osc.connect(noteGain);
@@ -150,29 +171,50 @@ class NewYearAmbientAudio {
       osc.start(now);
       osc.stop(now + duration + 0.05);
     });
+
+    // Delicate champagne celesta arpeggio woven over the pad
+    motif.forEach((note, stepIdx) => {
+      this.playBellNote(note, 0.095, 0.08 + stepIdx * 1.15, 2.2);
+    });
   }
 
-  private playShimmerNote(freq?: number, volume = 0.028, delaySec = 0): void {
+  private playBellNote(
+    freq?: number,
+    volume = 0.09,
+    delaySec = 0,
+    decaySec = 2.0
+  ): void {
     if (!this.ctx || !this.masterGain || !this.isPlaying) return;
     const start = this.ctx.currentTime + delaySec;
     const targetFreq =
       freq ?? SHIMMER_NOTES[Math.floor(Math.random() * SHIMMER_NOTES.length)];
 
-    const osc = this.ctx.createOscillator();
+    // Fundamental + soft octave harmonic for warm bell/celesta timbre
+    const osc1 = this.ctx.createOscillator();
+    const osc2 = this.ctx.createOscillator();
     const gain = this.ctx.createGain();
 
-    osc.type = 'sine';
-    osc.frequency.setValueAtTime(targetFreq, start);
+    osc1.type = 'sine';
+    osc1.frequency.setValueAtTime(targetFreq, start);
+    osc2.type = 'triangle';
+    osc2.frequency.setValueAtTime(targetFreq * 2, start);
+
+    const harmonicGain = this.ctx.createGain();
+    harmonicGain.gain.setValueAtTime(0.18, start);
 
     gain.gain.setValueAtTime(0.0001, start);
-    gain.gain.exponentialRampToValueAtTime(volume, start + 0.03);
-    gain.gain.exponentialRampToValueAtTime(0.0001, start + 2.1);
+    gain.gain.exponentialRampToValueAtTime(volume, start + 0.025);
+    gain.gain.exponentialRampToValueAtTime(0.0001, start + decaySec);
 
-    osc.connect(gain);
+    osc1.connect(gain);
+    osc2.connect(harmonicGain);
+    harmonicGain.connect(gain);
     gain.connect(this.masterGain);
 
-    osc.start(start);
-    osc.stop(start + 2.15);
+    osc1.start(start);
+    osc2.start(start);
+    osc1.stop(start + decaySec + 0.05);
+    osc2.stop(start + decaySec + 0.05);
   }
 
   private beginLoops(withFlourish: boolean): void {
@@ -184,31 +226,25 @@ class NewYearAmbientAudio {
     const now = this.ctx.currentTime;
     this.masterGain.gain.cancelScheduledValues(now);
     this.masterGain.gain.setValueAtTime(
-      Math.max(this.masterGain.gain.value, 0.0001),
+      Math.max(this.masterGain.gain.value, 0.001),
       now
     );
-    this.masterGain.gain.exponentialRampToValueAtTime(0.75, now + 0.85);
+    this.masterGain.gain.exponentialRampToValueAtTime(0.85, now + 0.35);
 
     this.stopLoops();
-    this.playPadChord(CHORD_PROGRESSION[this.chordIndex]);
+    this.playBar(this.chordIndex);
     this.chordIndex = (this.chordIndex + 1) % CHORD_PROGRESSION.length;
 
     if (withFlourish) {
       [523.25, 659.25, 783.99, 1046.5].forEach((note, i) => {
-        this.playShimmerNote(note, 0.026, i * 0.14);
+        this.playBellNote(note, 0.08, i * 0.12, 1.6);
       });
     }
 
     this.chordTimer = window.setInterval(() => {
-      this.playPadChord(CHORD_PROGRESSION[this.chordIndex]);
+      this.playBar(this.chordIndex);
       this.chordIndex = (this.chordIndex + 1) % CHORD_PROGRESSION.length;
-    }, 5200);
-
-    this.shimmerTimer = window.setInterval(() => {
-      if (Math.random() > 0.35) {
-        this.playShimmerNote();
-      }
-    }, 2400);
+    }, 4800);
 
     this.setState('playing');
   }
@@ -243,7 +279,6 @@ class NewYearAmbientAudio {
 
       try {
         if (ctx.state === 'suspended') {
-          // Bounded race: browsers that block autoplay often leave resume() pending until a user gesture.
           await Promise.race([
             ctx.resume().catch(() => {}),
             new Promise<void>((resolve) => window.setTimeout(resolve, 350)),
@@ -298,7 +333,6 @@ class NewYearAmbientAudio {
     }
 
     try {
-      // Invoke resume() synchronously within the user-gesture call stack
       const resumePromise =
         ctx.state === 'suspended' ? ctx.resume() : Promise.resolve();
 
@@ -336,7 +370,7 @@ class NewYearAmbientAudio {
         Math.max(this.masterGain.gain.value, 0.0001),
         now
       );
-      this.masterGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.3);
+      this.masterGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.25);
     }
 
     this.setState('muted');
@@ -360,18 +394,14 @@ class NewYearAmbientAudio {
     if (!this.isPlaying || !this.ctx || this.ctx.state !== 'running') return;
     const baseNote =
       SHIMMER_NOTES[Math.floor(Math.random() * SHIMMER_NOTES.length)];
-    this.playShimmerNote(baseNote, 0.022);
-    this.playShimmerNote(baseNote * 1.5, 0.012, 0.09);
+    this.playBellNote(baseNote, 0.06, 0, 1.4);
+    this.playBellNote(baseNote * 1.5, 0.035, 0.08, 1.1);
   }
 
   private stopLoops(): void {
     if (this.chordTimer !== null) {
       window.clearInterval(this.chordTimer);
       this.chordTimer = null;
-    }
-    if (this.shimmerTimer !== null) {
-      window.clearInterval(this.shimmerTimer);
-      this.shimmerTimer = null;
     }
   }
 }
