@@ -274,6 +274,7 @@ class NewYearAmbientAudio {
 
   /**
    * Start or resume playback from a valid user gesture.
+   * Calls ctx.resume() synchronously inside the gesture stack for iOS Safari / mobile compatibility.
    * If already playing smoothly, returns 'playing' without restarting the soundtrack.
    */
   public async enableFromGesture(
@@ -297,12 +298,14 @@ class NewYearAmbientAudio {
     }
 
     try {
-      if (ctx.state === 'suspended') {
-        await Promise.race([
-          ctx.resume(),
-          new Promise<void>((resolve) => window.setTimeout(resolve, 500)),
-        ]);
-      }
+      // Invoke resume() synchronously within the user-gesture call stack
+      const resumePromise =
+        ctx.state === 'suspended' ? ctx.resume() : Promise.resolve();
+
+      await Promise.race([
+        resumePromise,
+        new Promise<void>((resolve) => window.setTimeout(resolve, 500)),
+      ]);
 
       if (ctx.state === 'running') {
         this.beginLoops(withEntryFlourish);

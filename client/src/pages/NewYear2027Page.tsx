@@ -81,9 +81,10 @@ export default function NewYear2027Page() {
     };
   }, []);
 
-  // When browser autoplay policies block initial playback, unlock on the first valid user gesture
+  // When browser autoplay policies block initial playback (or while initial attempt is pending),
+  // unlock silently on the visitor's first natural interaction anywhere on the page.
   useEffect(() => {
-    if (audioState !== 'blocked') return;
+    if (audioState !== 'idle' && audioState !== 'blocked') return;
 
     let handled = false;
     const handleFirstGesture = (event: Event) => {
@@ -99,10 +100,15 @@ export default function NewYear2027Page() {
       capture: true,
       passive: true,
     });
+    window.addEventListener('touchstart', handleFirstGesture, {
+      capture: true,
+      passive: true,
+    });
     window.addEventListener('keydown', handleFirstGesture, { capture: true });
 
     return () => {
       window.removeEventListener('pointerdown', handleFirstGesture, true);
+      window.removeEventListener('touchstart', handleFirstGesture, true);
       window.removeEventListener('keydown', handleFirstGesture, true);
     };
   }, [audioState]);
@@ -181,21 +187,12 @@ export default function NewYear2027Page() {
     await newYearAudio.enableFromGesture(false);
   }, [audioSupported, isSoundPlaying]);
 
-  const handleEnableSoundPrompt = useCallback(
-    async (e: React.MouseEvent<HTMLButtonElement>) => {
-      e.stopPropagation();
-      if (!audioSupported) return;
-      await newYearAudio.enableFromGesture(false);
-    },
-    [audioSupported]
-  );
-
   const handleEnter2027 = useCallback(() => {
     if (phase !== 'opening') return;
 
-    // Only start music here if autoplay was blocked and the visitor has NOT explicitly muted.
+    // Only start music here if autoplay was blocked/pending and the visitor has NOT explicitly muted.
     // If already playing, do nothing so the soundtrack continues completely uninterrupted.
-    if (audioSupported && audioState === 'blocked') {
+    if (audioSupported && (audioState === 'idle' || audioState === 'blocked')) {
       void newYearAudio.enableFromGesture(true);
     }
 
@@ -439,7 +436,7 @@ export default function NewYear2027Page() {
               initial={prefersReducedMotion ? false : { opacity: 0, y: 16 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.8, delay: 0.65 }}
-              className="mt-12 flex flex-col items-center gap-4"
+              className="mt-12"
             >
               <button
                 type="button"
@@ -454,21 +451,6 @@ export default function NewYear2027Page() {
                 <span className="relative z-10">ENTER 2027</span>
                 <Sparkles className="relative z-10 h-4 w-4 transition-transform duration-300 group-hover:rotate-12" />
               </button>
-
-              {audioSupported && audioState === 'blocked' && phase === 'opening' && (
-                <motion.button
-                  type="button"
-                  data-testid="tap-to-enable-sound"
-                  onClick={handleEnableSoundPrompt}
-                  initial={prefersReducedMotion ? false : { opacity: 0, y: 6 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.45 }}
-                  className="inline-flex min-h-[44px] items-center justify-center gap-2.5 rounded-full border border-[#E6C77A]/55 bg-[#0c0a12]/80 px-6 py-2.5 text-xs font-medium uppercase tracking-[0.22em] text-[#F3DFA2] shadow-[0_0_24px_rgba(212,175,55,0.18)] backdrop-blur-md transition-all duration-300 hover:border-[#F3DFA2] hover:bg-[#171320]/90 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#E6C77A]"
-                >
-                  <Volume2 className="h-4 w-4 text-[#E6C77A]" />
-                  <span>TAP TO ENABLE SOUND</span>
-                </motion.button>
-              )}
             </motion.div>
 
             {!prefersReducedMotion && (
