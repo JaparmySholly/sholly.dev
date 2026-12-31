@@ -1,10 +1,20 @@
 /**
  * Original Web Audio API ambient celebration soundscape ("Midnight Champagne").
- * - Starts seamlessly on explicit visitor interaction (e.g., clicking "ENTER 2027").
- * - Default preference is ON; remembers explicit mute choice for the current session.
- * - Never restarts abruptly if already playing smoothly.
- * - Gracefully returns false if AudioContext is unavailable or blocked.
+ * - Attempts immediate playback on page load (respecting browser autoplay policies).
+ * - Uses a single AudioContext and single loop schedule (no duplicate playback).
+ * - Resumes cleanly on first valid user gesture when browser blocks autoplay.
+ * - Never restarts abruptly when already playing across section transitions.
+ * - Remembers explicit mute choice for the current session (never auto-unmutes).
  */
+
+export type AudioPlaybackState =
+  | 'idle'
+  | 'playing'
+  | 'blocked'
+  | 'muted'
+  | 'unsupported';
+
+type StateListener = (state: AudioPlaybackState) => void;
 
 const MUTED_SESSION_KEY = 'ny2027-audio-muted';
 
@@ -26,6 +36,10 @@ class NewYearAmbientAudio {
   private shimmerTimer: number | null = null;
   private chordIndex = 0;
   private isPlaying = false;
+  private state: AudioPlaybackState = 'idle';
+  private listeners = new Set<StateListener>();
+  private startInFlight: Promise<AudioPlaybackState> | null = null;
+  private stateChangeHandler: (() => void) | null = null;
 
   public isSupported(): boolean {
     if (typeof window === 'undefined') return false;
@@ -36,8 +50,29 @@ class NewYearAmbientAudio {
     );
   }
 
+  public getState(): AudioPlaybackState {
+    if (!this.isSupported()) return 'unsupported';
+    if (this.getSessionMuted() && !this.isPlaying) return 'muted';
+    if (this.isPlaying && this.ctx?.state === 'running') return 'playing';
+    return this.state;
+  }
+
   public isCurrentlyPlaying(): boolean {
     return this.isPlaying && this.ctx?.state === 'running';
+  }
+
+  public subscribe(listener: StateListener): () => void {
+    this.listeners.add(listener);
+    listener(this.getState());
+    return () => {
+      this.listeners.delete(listener);
+    };
+  }
+
+  private setState(next: AudioPlaybackState): void {
+    if (this.state === next) return;
+    this.state = next;
+    this.listeners.forEach((fn) => fn(next));
   }
 
   public getSessionMuted(): boolean {
@@ -48,7 +83,7 @@ class NewYearAmbientAudio {
     }
   }
 
-  public setSessionMuted(muted: boolean): void {
+  private setSessionMuted(muted: boolean): void {
     try {
       window.sessionStorage.setItem(MUTED_SESSION_KEY, muted ? 'true' : 'false');
     } catch {
@@ -58,7 +93,7 @@ class NewYearAmbientAudio {
 
   private ensureContext(): AudioContext | null {
     if (!this.isSupported()) return null;
-    if (!this.ctx) {
+    if (!this.ctx || this.ctx.state === 'closed') {
       const AudioCtx =
         window.AudioContext ||
         (window as unknown as { webkitAudioContext: typeof AudioContext })
@@ -67,6 +102,18 @@ class NewYearAmbientAudio {
       this.masterGain = this.ctx.createGain();
       this.masterGain.gain.setValueAtTime(0.0001, this.ctx.currentTime);
       this.masterGain.connect(this.ctx.destination);
+
+      this.stateChangeHandler = () => {
+        if (!this.ctx) return;
+        if (this.ctx.state === 'running' && this.isPlaying) {
+          this.setState('playing');
+        } else if (this.ctx.state !== 'running' && this.isPlaying) {
+          this.isPlaying = false;
+          this.stopLoops();
+          this.setState(this.getSessionMuted() ? 'muted' : 'blocked');
+        }
+      };
+      this.ctx.addEventListener('statechange', this.stateChangeHandler);
     }
     return this.ctx;
   }
@@ -128,66 +175,151 @@ class NewYearAmbientAudio {
     osc.stop(start + 2.15);
   }
 
-  public async enable(withEntryFlourish = false): Promise<boolean> {
-    // Avoid abrupt restarts if already playing smoothly
-    if (this.isPlaying && this.ctx?.state === 'running') {
-      this.setSessionMuted(false);
-      return true;
+  private beginLoops(withFlourish: boolean): void {
+    if (!this.ctx || !this.masterGain) return;
+    // Prevent duplicate loops if already active
+    if (this.isPlaying && this.chordTimer !== null) return;
+
+    this.isPlaying = true;
+    const now = this.ctx.currentTime;
+    this.masterGain.gain.cancelScheduledValues(now);
+    this.masterGain.gain.setValueAtTime(
+      Math.max(this.masterGain.gain.value, 0.0001),
+      now
+    );
+    this.masterGain.gain.exponentialRampToValueAtTime(0.75, now + 0.85);
+
+    this.stopLoops();
+    this.playPadChord(CHORD_PROGRESSION[this.chordIndex]);
+    this.chordIndex = (this.chordIndex + 1) % CHORD_PROGRESSION.length;
+
+    if (withFlourish) {
+      [523.25, 659.25, 783.99, 1046.5].forEach((note, i) => {
+        this.playShimmerNote(note, 0.026, i * 0.14);
+      });
     }
 
-    const ctx = this.ensureContext();
-    if (!ctx || !this.masterGain) return false;
-
-    try {
-      if (ctx.state === 'suspended') {
-        await ctx.resume();
-      }
-      if (ctx.state !== 'running') {
-        this.isPlaying = false;
-        return false;
-      }
-
-      this.isPlaying = true;
-      this.setSessionMuted(false);
-
-      const now = ctx.currentTime;
-      this.masterGain.gain.cancelScheduledValues(now);
-      this.masterGain.gain.setValueAtTime(
-        Math.max(this.masterGain.gain.value, 0.0001),
-        now
-      );
-      this.masterGain.gain.exponentialRampToValueAtTime(0.75, now + 0.85);
-
-      this.stopLoops();
+    this.chordTimer = window.setInterval(() => {
       this.playPadChord(CHORD_PROGRESSION[this.chordIndex]);
       this.chordIndex = (this.chordIndex + 1) % CHORD_PROGRESSION.length;
+    }, 5200);
 
-      if (withEntryFlourish) {
-        // Gentle celebratory golden arpeggio on entering 2027
-        [523.25, 659.25, 783.99, 1046.5].forEach((note, i) => {
-          this.playShimmerNote(note, 0.026, i * 0.14);
-        });
+    this.shimmerTimer = window.setInterval(() => {
+      if (Math.random() > 0.35) {
+        this.playShimmerNote();
+      }
+    }, 2400);
+
+    this.setState('playing');
+  }
+
+  /**
+   * Attempt autoplay once on initial page load.
+   * Respects explicit session mute and browser autoplay policies (bounded timeout; never loops retries).
+   */
+  public async attemptAutoplay(): Promise<AudioPlaybackState> {
+    if (!this.isSupported()) {
+      this.setState('unsupported');
+      return 'unsupported';
+    }
+    if (this.getSessionMuted()) {
+      this.setState('muted');
+      return 'muted';
+    }
+    if (this.isCurrentlyPlaying()) {
+      this.setState('playing');
+      return 'playing';
+    }
+    if (this.startInFlight) {
+      return this.startInFlight;
+    }
+
+    this.startInFlight = (async () => {
+      const ctx = this.ensureContext();
+      if (!ctx) {
+        this.setState('unsupported');
+        return 'unsupported' as const;
       }
 
-      this.chordTimer = window.setInterval(() => {
-        this.playPadChord(CHORD_PROGRESSION[this.chordIndex]);
-        this.chordIndex = (this.chordIndex + 1) % CHORD_PROGRESSION.length;
-      }, 5200);
-
-      this.shimmerTimer = window.setInterval(() => {
-        if (Math.random() > 0.35) {
-          this.playShimmerNote();
+      try {
+        if (ctx.state === 'suspended') {
+          // Bounded race: browsers that block autoplay often leave resume() pending until a user gesture.
+          await Promise.race([
+            ctx.resume().catch(() => {}),
+            new Promise<void>((resolve) => window.setTimeout(resolve, 350)),
+          ]);
         }
-      }, 2400);
 
-      return true;
-    } catch {
-      this.isPlaying = false;
-      return false;
+        if (ctx.state === 'running' && !this.getSessionMuted()) {
+          this.beginLoops(false);
+          return 'playing' as const;
+        }
+
+        this.isPlaying = false;
+        this.setState(this.getSessionMuted() ? 'muted' : 'blocked');
+        return this.state;
+      } catch {
+        this.isPlaying = false;
+        this.setState('blocked');
+        return 'blocked' as const;
+      }
+    })();
+
+    try {
+      return await this.startInFlight;
+    } finally {
+      this.startInFlight = null;
     }
   }
 
-  public disable(persistSessionMute = true): void {
+  /**
+   * Start or resume playback from a valid user gesture.
+   * If already playing smoothly, returns 'playing' without restarting the soundtrack.
+   */
+  public async enableFromGesture(
+    withEntryFlourish = false
+  ): Promise<AudioPlaybackState> {
+    if (!this.isSupported()) {
+      this.setState('unsupported');
+      return 'unsupported';
+    }
+    if (this.isCurrentlyPlaying()) {
+      this.setSessionMuted(false);
+      this.setState('playing');
+      return 'playing';
+    }
+
+    this.setSessionMuted(false);
+    const ctx = this.ensureContext();
+    if (!ctx) {
+      this.setState('unsupported');
+      return 'unsupported';
+    }
+
+    try {
+      if (ctx.state === 'suspended') {
+        await Promise.race([
+          ctx.resume(),
+          new Promise<void>((resolve) => window.setTimeout(resolve, 500)),
+        ]);
+      }
+
+      if (ctx.state === 'running') {
+        this.beginLoops(withEntryFlourish);
+        return 'playing';
+      }
+
+      this.isPlaying = false;
+      this.setState('blocked');
+      return 'blocked';
+    } catch {
+      this.isPlaying = false;
+      this.setState('blocked');
+      return 'blocked';
+    }
+  }
+
+  public mute(persistSessionMute = true): void {
     this.isPlaying = false;
     if (persistSessionMute) {
       this.setSessionMuted(true);
@@ -201,7 +333,23 @@ class NewYearAmbientAudio {
         Math.max(this.masterGain.gain.value, 0.0001),
         now
       );
-      this.masterGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.35);
+      this.masterGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.3);
+    }
+
+    this.setState('muted');
+  }
+
+  public stopForUnmount(): void {
+    this.isPlaying = false;
+    this.stopLoops();
+    if (this.ctx && this.masterGain) {
+      const now = this.ctx.currentTime;
+      this.masterGain.gain.cancelScheduledValues(now);
+      this.masterGain.gain.setValueAtTime(
+        Math.max(this.masterGain.gain.value, 0.0001),
+        now
+      );
+      this.masterGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.15);
     }
   }
 

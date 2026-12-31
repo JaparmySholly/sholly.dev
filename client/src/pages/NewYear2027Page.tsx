@@ -15,7 +15,10 @@ import FireworksCanvas, {
 import CelebrationCounter, {
   type CounterStatus,
 } from '../components/newyear/CelebrationCounter';
-import { newYearAudio } from '../lib/newYearAudio';
+import {
+  newYearAudio,
+  type AudioPlaybackState,
+} from '../lib/newYearAudio';
 import {
   fetchCelebrationCount,
   recordCelebrationEntryOnce,
@@ -45,13 +48,9 @@ export default function NewYear2027Page() {
     'opening'
   );
   const [audioSupported] = useState(() => newYearAudio.isSupported());
-  const [userMuted, setUserMuted] = useState(() =>
-    newYearAudio.getSessionMuted()
+  const [audioState, setAudioState] = useState<AudioPlaybackState>(() =>
+    newYearAudio.getState()
   );
-  const [audioPlaying, setAudioPlaying] = useState(() =>
-    newYearAudio.isCurrentlyPlaying()
-  );
-  const [audioFailed, setAudioFailed] = useState(false);
   const [entryCount, setEntryCount] = useState<number | null>(null);
   const [counterStatus, setCounterStatus] = useState<CounterStatus>('loading');
   const [shareStatus, setShareStatus] = useState<'idle' | 'shared' | 'copied'>(
@@ -72,6 +71,41 @@ export default function NewYear2027Page() {
       setCounterStatus((prev) => (prev === 'ready' ? 'ready' : 'unavailable'));
     }
   }, []);
+
+  // Subscribe to actual audio playback state and attempt autoplay immediately on page load
+  useEffect(() => {
+    const unsubscribe = newYearAudio.subscribe(setAudioState);
+    void newYearAudio.attemptAutoplay();
+    return () => {
+      unsubscribe();
+    };
+  }, []);
+
+  // When browser autoplay policies block initial playback, unlock on the first valid user gesture
+  useEffect(() => {
+    if (audioState !== 'blocked') return;
+
+    let handled = false;
+    const handleFirstGesture = (event: Event) => {
+      if (handled) return;
+      const target = event.target as HTMLElement | null;
+      // Let the explicit mute/unmute toggle handle its own click without double-triggering
+      if (target?.closest('[data-audio-toggle="true"]')) return;
+      handled = true;
+      void newYearAudio.enableFromGesture(false);
+    };
+
+    window.addEventListener('pointerdown', handleFirstGesture, {
+      capture: true,
+      passive: true,
+    });
+    window.addEventListener('keydown', handleFirstGesture, { capture: true });
+
+    return () => {
+      window.removeEventListener('pointerdown', handleFirstGesture, true);
+      window.removeEventListener('keydown', handleFirstGesture, true);
+    };
+  }, [audioState]);
 
   // Detect touch capability & prefetch aggregate celebration count
   useEffect(() => {
@@ -123,7 +157,7 @@ export default function NewYear2027Page() {
       document.title = previousTitle;
       document.body.style.backgroundColor = prevBodyBg;
       restorers.forEach((fn) => fn());
-      newYearAudio.disable(false);
+      newYearAudio.stopForUnmount();
       if (enterTimerRef.current) window.clearTimeout(enterTimerRef.current);
       if (shareTimerRef.current) window.clearTimeout(shareTimerRef.current);
     };
@@ -133,45 +167,36 @@ export default function NewYear2027Page() {
     newYearAudio.playFireworkSparkle();
   }, []);
 
-  // Show Sound On before entry if default-on preference isn't muted and hasn't failed;
-  // after entry, reflect actual playback state so we never mislead if playback failed.
-  const isSoundVisuallyOn =
-    audioSupported &&
-    !userMuted &&
-    !audioFailed &&
-    (phase === 'opening' ? true : audioPlaying);
+  // Strictly synchronized with actual Web Audio playback state
+  const isSoundPlaying = audioSupported && audioState === 'playing';
 
   const handleToggleSound = useCallback(async () => {
     if (!audioSupported) return;
 
-    if (isSoundVisuallyOn) {
-      newYearAudio.disable(true);
-      setUserMuted(true);
-      setAudioPlaying(false);
-      setAudioFailed(false);
+    if (isSoundPlaying) {
+      newYearAudio.mute(true);
       return;
     }
 
-    // Explicitly unmuting via user click
-    setUserMuted(false);
-    setAudioFailed(false);
-    const started = await newYearAudio.enable(false);
-    setAudioPlaying(started);
-    if (!started) {
-      setAudioFailed(true);
-    }
-  }, [audioSupported, isSoundVisuallyOn]);
+    await newYearAudio.enableFromGesture(false);
+  }, [audioSupported, isSoundPlaying]);
+
+  const handleEnableSoundPrompt = useCallback(
+    async (e: React.MouseEvent<HTMLButtonElement>) => {
+      e.stopPropagation();
+      if (!audioSupported) return;
+      await newYearAudio.enableFromGesture(false);
+    },
+    [audioSupported]
+  );
 
   const handleEnter2027 = useCallback(() => {
     if (phase !== 'opening') return;
 
-    // Initiate celebration music immediately on the ENTER 2027 click gesture
-    // unless the visitor explicitly muted it (and without restarting if already playing).
-    if (audioSupported && !userMuted) {
-      void newYearAudio.enable(!audioPlaying).then((started) => {
-        setAudioPlaying(started);
-        setAudioFailed(!started);
-      });
+    // Only start music here if autoplay was blocked and the visitor has NOT explicitly muted.
+    // If already playing, do nothing so the soundtrack continues completely uninterrupted.
+    if (audioSupported && audioState === 'blocked') {
+      void newYearAudio.enableFromGesture(true);
     }
 
     // Record anonymous browser/device entry once and refresh aggregate count
@@ -205,7 +230,7 @@ export default function NewYear2027Page() {
       setPhase('revealed');
       window.scrollTo({ top: 0, behavior: 'auto' });
     }, 820);
-  }, [audioPlaying, audioSupported, phase, prefersReducedMotion, userMuted]);
+  }, [audioState, audioSupported, phase, prefersReducedMotion]);
 
   const handleReplayOpening = useCallback(() => {
     if (enterTimerRef.current) window.clearTimeout(enterTimerRef.current);
@@ -323,16 +348,17 @@ export default function NewYear2027Page() {
         {audioSupported && (
           <button
             type="button"
+            data-audio-toggle="true"
             onClick={handleToggleSound}
             aria-label={
-              isSoundVisuallyOn
+              isSoundPlaying
                 ? 'Mute background celebration music'
-                : 'Unmute background celebration music'
+                : 'Enable background celebration music'
             }
-            aria-pressed={isSoundVisuallyOn}
+            aria-pressed={isSoundPlaying}
             className="pointer-events-auto inline-flex min-h-[44px] items-center gap-2 rounded-full border border-[#D4AF37]/30 bg-[#09080f]/75 px-3.5 py-2 text-xs font-medium tracking-[0.14em] text-[#E6C77A] backdrop-blur-md transition-all duration-300 hover:border-[#E6C77A]/70 hover:bg-[#14111b]/85 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#E6C77A]/70"
           >
-            {isSoundVisuallyOn ? (
+            {isSoundPlaying ? (
               <>
                 <Volume2 className="h-4 w-4 text-[#F3DFA2]" />
                 <span className="hidden uppercase sm:inline">Sound On</span>
@@ -413,7 +439,7 @@ export default function NewYear2027Page() {
               initial={prefersReducedMotion ? false : { opacity: 0, y: 16 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.8, delay: 0.65 }}
-              className="mt-12"
+              className="mt-12 flex flex-col items-center gap-4"
             >
               <button
                 type="button"
@@ -428,6 +454,21 @@ export default function NewYear2027Page() {
                 <span className="relative z-10">ENTER 2027</span>
                 <Sparkles className="relative z-10 h-4 w-4 transition-transform duration-300 group-hover:rotate-12" />
               </button>
+
+              {audioSupported && audioState === 'blocked' && phase === 'opening' && (
+                <motion.button
+                  type="button"
+                  data-testid="tap-to-enable-sound"
+                  onClick={handleEnableSoundPrompt}
+                  initial={prefersReducedMotion ? false : { opacity: 0, y: 6 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.45 }}
+                  className="inline-flex min-h-[44px] items-center justify-center gap-2.5 rounded-full border border-[#E6C77A]/55 bg-[#0c0a12]/80 px-6 py-2.5 text-xs font-medium uppercase tracking-[0.22em] text-[#F3DFA2] shadow-[0_0_24px_rgba(212,175,55,0.18)] backdrop-blur-md transition-all duration-300 hover:border-[#F3DFA2] hover:bg-[#171320]/90 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#E6C77A]"
+                >
+                  <Volume2 className="h-4 w-4 text-[#E6C77A]" />
+                  <span>TAP TO ENABLE SOUND</span>
+                </motion.button>
+              )}
             </motion.div>
 
             {!prefersReducedMotion && (
