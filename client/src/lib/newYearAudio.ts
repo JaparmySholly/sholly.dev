@@ -1,11 +1,12 @@
 /**
  * Original Web Audio API ambient celebration soundscape ("Midnight Champagne").
- * - Never autoplays; strictly initialized only upon explicit visitor interaction.
- * - Zero copyrighted assets or external audio file dependencies.
- * - Gracefully no-ops if Web Audio API is unavailable.
+ * - Starts seamlessly on explicit visitor interaction (e.g., clicking "ENTER 2027").
+ * - Default preference is ON; remembers explicit mute choice for the current session.
+ * - Never restarts abruptly if already playing smoothly.
+ * - Gracefully returns false if AudioContext is unavailable or blocked.
  */
 
-const SESSION_KEY = 'ny2027-audio-enabled';
+const MUTED_SESSION_KEY = 'ny2027-audio-muted';
 
 // Warm celebratory harmonic progression (Cmaj9 -> Am9 -> Fmaj9 -> G6)
 const CHORD_PROGRESSION: number[][] = [
@@ -35,17 +36,21 @@ class NewYearAmbientAudio {
     );
   }
 
-  public getSessionPreference(): boolean {
+  public isCurrentlyPlaying(): boolean {
+    return this.isPlaying && this.ctx?.state === 'running';
+  }
+
+  public getSessionMuted(): boolean {
     try {
-      return window.sessionStorage.getItem(SESSION_KEY) === 'true';
+      return window.sessionStorage.getItem(MUTED_SESSION_KEY) === 'true';
     } catch {
       return false;
     }
   }
 
-  private setSessionPreference(enabled: boolean): void {
+  public setSessionMuted(muted: boolean): void {
     try {
-      window.sessionStorage.setItem(SESSION_KEY, enabled ? 'true' : 'false');
+      window.sessionStorage.setItem(MUTED_SESSION_KEY, muted ? 'true' : 'false');
     } catch {
       // Ignore storage restrictions in private browsing
     }
@@ -84,7 +89,6 @@ class NewYearAmbientAudio {
 
       osc.type = idx === 0 ? 'sine' : 'triangle';
       osc.frequency.setValueAtTime(freq, now);
-      // Subtle warm detune for lushness
       osc.detune.setValueAtTime((idx - 2) * 3.5, now);
 
       const peak = idx === 0 ? 0.055 : 0.024;
@@ -101,9 +105,9 @@ class NewYearAmbientAudio {
     });
   }
 
-  private playShimmerNote(freq?: number, volume = 0.028): void {
+  private playShimmerNote(freq?: number, volume = 0.028, delaySec = 0): void {
     if (!this.ctx || !this.masterGain || !this.isPlaying) return;
-    const now = this.ctx.currentTime;
+    const start = this.ctx.currentTime + delaySec;
     const targetFreq =
       freq ?? SHIMMER_NOTES[Math.floor(Math.random() * SHIMMER_NOTES.length)];
 
@@ -111,20 +115,26 @@ class NewYearAmbientAudio {
     const gain = this.ctx.createGain();
 
     osc.type = 'sine';
-    osc.frequency.setValueAtTime(targetFreq, now);
+    osc.frequency.setValueAtTime(targetFreq, start);
 
-    gain.gain.setValueAtTime(0.0001, now);
-    gain.gain.exponentialRampToValueAtTime(volume, now + 0.03);
-    gain.gain.exponentialRampToValueAtTime(0.0001, now + 2.1);
+    gain.gain.setValueAtTime(0.0001, start);
+    gain.gain.exponentialRampToValueAtTime(volume, start + 0.03);
+    gain.gain.exponentialRampToValueAtTime(0.0001, start + 2.1);
 
     osc.connect(gain);
     gain.connect(this.masterGain);
 
-    osc.start(now);
-    osc.stop(now + 2.15);
+    osc.start(start);
+    osc.stop(start + 2.15);
   }
 
-  public async enable(): Promise<boolean> {
+  public async enable(withEntryFlourish = false): Promise<boolean> {
+    // Avoid abrupt restarts if already playing smoothly
+    if (this.isPlaying && this.ctx?.state === 'running') {
+      this.setSessionMuted(false);
+      return true;
+    }
+
     const ctx = this.ensureContext();
     if (!ctx || !this.masterGain) return false;
 
@@ -133,11 +143,12 @@ class NewYearAmbientAudio {
         await ctx.resume();
       }
       if (ctx.state !== 'running') {
+        this.isPlaying = false;
         return false;
       }
 
       this.isPlaying = true;
-      this.setSessionPreference(true);
+      this.setSessionMuted(false);
 
       const now = ctx.currentTime;
       this.masterGain.gain.cancelScheduledValues(now);
@@ -145,11 +156,18 @@ class NewYearAmbientAudio {
         Math.max(this.masterGain.gain.value, 0.0001),
         now
       );
-      this.masterGain.gain.exponentialRampToValueAtTime(0.75, now + 0.8);
+      this.masterGain.gain.exponentialRampToValueAtTime(0.75, now + 0.85);
 
       this.stopLoops();
       this.playPadChord(CHORD_PROGRESSION[this.chordIndex]);
       this.chordIndex = (this.chordIndex + 1) % CHORD_PROGRESSION.length;
+
+      if (withEntryFlourish) {
+        // Gentle celebratory golden arpeggio on entering 2027
+        [523.25, 659.25, 783.99, 1046.5].forEach((note, i) => {
+          this.playShimmerNote(note, 0.026, i * 0.14);
+        });
+      }
 
       this.chordTimer = window.setInterval(() => {
         this.playPadChord(CHORD_PROGRESSION[this.chordIndex]);
@@ -169,9 +187,11 @@ class NewYearAmbientAudio {
     }
   }
 
-  public disable(): void {
+  public disable(persistSessionMute = true): void {
     this.isPlaying = false;
-    this.setSessionPreference(false);
+    if (persistSessionMute) {
+      this.setSessionMuted(true);
+    }
     this.stopLoops();
 
     if (this.ctx && this.masterGain) {
@@ -190,11 +210,7 @@ class NewYearAmbientAudio {
     const baseNote =
       SHIMMER_NOTES[Math.floor(Math.random() * SHIMMER_NOTES.length)];
     this.playShimmerNote(baseNote, 0.022);
-    window.setTimeout(() => {
-      if (this.isPlaying) {
-        this.playShimmerNote(baseNote * 1.5, 0.012);
-      }
-    }, 90);
+    this.playShimmerNote(baseNote * 1.5, 0.012, 0.09);
   }
 
   private stopLoops(): void {
@@ -205,16 +221,6 @@ class NewYearAmbientAudio {
     if (this.shimmerTimer !== null) {
       window.clearInterval(this.shimmerTimer);
       this.shimmerTimer = null;
-    }
-  }
-
-  public destroy(): void {
-    this.isPlaying = false;
-    this.stopLoops();
-    if (this.ctx) {
-      this.ctx.close().catch(() => {});
-      this.ctx = null;
-      this.masterGain = null;
     }
   }
 }

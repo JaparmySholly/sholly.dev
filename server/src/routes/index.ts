@@ -5,6 +5,7 @@ import newsletterRoutes from './newsletterRoutes';
 import contactRoutes from './contactRoutes';
 import portfolioRoutes from './portfolioRoutes';
 import testimonialRoutes from './testimonialRoutes';
+import celebrationRoutes from './celebrationRoutes';
 import { prisma } from '../config/database';
 
 const router = Router();
@@ -32,5 +33,6 @@ router.use('/newsletter', newsletterRoutes);
 router.use('/contact', contactRoutes);
 router.use('/portfolio', portfolioRoutes);
 router.use('/testimonials', testimonialRoutes);
+router.use('/celebrations', celebrationRoutes);
 
 export default router;

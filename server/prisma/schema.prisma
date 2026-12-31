@@ -167,3 +167,14 @@ model Testimonial {
   @@index([createdAt])
   @@map("testimonials")
 }
+
+model CelebrationEntry {
+  id          String   @id @default(uuid()) @db.Char(36)
+  campaign    String   @default("new-year-2027") @db.VarChar(64)
+  visitorHash String   @map("visitor_hash") @db.Char(64)
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  @@unique([campaign, visitorHash])
+  @@index([campaign])
+  @@map("celebration_entries")
+}

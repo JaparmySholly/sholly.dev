@@ -12,7 +12,12 @@ import {
 import FireworksCanvas, {
   type FireworksCanvasHandle,
 } from '../components/newyear/FireworksCanvas';
+import CelebrationCounter from '../components/newyear/CelebrationCounter';
 import { newYearAudio } from '../lib/newYearAudio';
+import {
+  fetchCelebrationCount,
+  recordCelebrationEntryOnce,
+} from '../lib/newYearCounter';
 
 const SHARE_URL = 'https://japarmysholly.dev/new-year-2027';
 const SHARE_TITLE = 'Happy New Year 2027 | Pamilerin Ajagbe';
@@ -38,21 +43,46 @@ export default function NewYear2027Page() {
     'opening'
   );
   const [audioSupported] = useState(() => newYearAudio.isSupported());
-  const [soundEnabled, setSoundEnabled] = useState(false);
+  const [userMuted, setUserMuted] = useState(() =>
+    newYearAudio.getSessionMuted()
+  );
+  const [audioPlaying, setAudioPlaying] = useState(() =>
+    newYearAudio.isCurrentlyPlaying()
+  );
+  const [audioFailed, setAudioFailed] = useState(false);
+  const [entryCount, setEntryCount] = useState<number | null>(null);
+  const [counterLoading, setCounterLoading] = useState(true);
   const [shareStatus, setShareStatus] = useState<'idle' | 'shared' | 'copied'>(
     'idle'
   );
   const [isTouchDevice, setIsTouchDevice] = useState(false);
   const enterTimerRef = useRef<number | null>(null);
   const shareTimerRef = useRef<number | null>(null);
+  const entrySubmittedRef = useRef(false);
 
-  // Detect touch capability for subtle interaction hint
+  // Detect touch capability & prefetch aggregate celebration count
   useEffect(() => {
     if (typeof window !== 'undefined') {
       setIsTouchDevice(
         'ontouchstart' in window || navigator.maxTouchPoints > 0
       );
     }
+
+    let active = true;
+    fetchCelebrationCount()
+      .then((count) => {
+        if (!active) return;
+        if (count !== null) {
+          setEntryCount((prev) => (prev === null ? count : Math.max(prev, count)));
+        }
+      })
+      .finally(() => {
+        if (active) setCounterLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
   }, []);
 
   // Route-specific document metadata (restores originals on unmount)
@@ -95,7 +125,7 @@ export default function NewYear2027Page() {
       document.title = previousTitle;
       document.body.style.backgroundColor = prevBodyBg;
       restorers.forEach((fn) => fn());
-      newYearAudio.disable();
+      newYearAudio.disable(false);
       if (enterTimerRef.current) window.clearTimeout(enterTimerRef.current);
       if (shareTimerRef.current) window.clearTimeout(shareTimerRef.current);
     };
@@ -105,19 +135,60 @@ export default function NewYear2027Page() {
     newYearAudio.playFireworkSparkle();
   }, []);
 
+  // Show Sound On before entry if default-on preference isn't muted and hasn't failed;
+  // after entry, reflect actual playback state so we never mislead if playback failed.
+  const isSoundVisuallyOn =
+    audioSupported &&
+    !userMuted &&
+    !audioFailed &&
+    (phase === 'opening' ? true : audioPlaying);
+
   const handleToggleSound = useCallback(async () => {
     if (!audioSupported) return;
-    if (soundEnabled) {
-      newYearAudio.disable();
-      setSoundEnabled(false);
-    } else {
-      const started = await newYearAudio.enable();
-      setSoundEnabled(started);
+
+    if (isSoundVisuallyOn) {
+      newYearAudio.disable(true);
+      setUserMuted(true);
+      setAudioPlaying(false);
+      setAudioFailed(false);
+      return;
     }
-  }, [audioSupported, soundEnabled]);
+
+    // Explicitly unmuting via user click
+    setUserMuted(false);
+    setAudioFailed(false);
+    const started = await newYearAudio.enable(false);
+    setAudioPlaying(started);
+    if (!started) {
+      setAudioFailed(true);
+    }
+  }, [audioSupported, isSoundVisuallyOn]);
 
   const handleEnter2027 = useCallback(() => {
     if (phase !== 'opening') return;
+
+    // Initiate celebration music immediately on the ENTER 2027 click gesture
+    // unless the visitor explicitly muted it (and without restarting if already playing).
+    if (audioSupported && !userMuted) {
+      void newYearAudio.enable(!audioPlaying).then((started) => {
+        setAudioPlaying(started);
+        setAudioFailed(!started);
+      });
+    }
+
+    // Record anonymous browser/device entry once and refresh aggregate count
+    if (!entrySubmittedRef.current) {
+      entrySubmittedRef.current = true;
+      void recordCelebrationEntryOnce()
+        .then((count) => {
+          if (count !== null) {
+            setEntryCount(count);
+          }
+        })
+        .finally(() => {
+          setCounterLoading(false);
+        });
+    }
 
     if (prefersReducedMotion) {
       setPhase('revealed');
@@ -132,7 +203,7 @@ export default function NewYear2027Page() {
       setPhase('revealed');
       window.scrollTo({ top: 0, behavior: 'auto' });
     }, 820);
-  }, [phase, prefersReducedMotion]);
+  }, [audioPlaying, audioSupported, phase, prefersReducedMotion, userMuted]);
 
   const handleReplayOpening = useCallback(() => {
     if (enterTimerRef.current) window.clearTimeout(enterTimerRef.current);
@@ -252,14 +323,14 @@ export default function NewYear2027Page() {
             type="button"
             onClick={handleToggleSound}
             aria-label={
-              soundEnabled
-                ? 'Mute ambient celebration sound'
-                : 'Enable ambient celebration sound'
+              isSoundVisuallyOn
+                ? 'Mute background celebration music'
+                : 'Unmute background celebration music'
             }
-            aria-pressed={soundEnabled}
+            aria-pressed={isSoundVisuallyOn}
             className="pointer-events-auto inline-flex min-h-[44px] items-center gap-2 rounded-full border border-[#D4AF37]/30 bg-[#09080f]/75 px-3.5 py-2 text-xs font-medium tracking-[0.14em] text-[#E6C77A] backdrop-blur-md transition-all duration-300 hover:border-[#E6C77A]/70 hover:bg-[#14111b]/85 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#E6C77A]/70"
           >
-            {soundEnabled ? (
+            {isSoundVisuallyOn ? (
               <>
                 <Volume2 className="h-4 w-4 text-[#F3DFA2]" />
                 <span className="hidden uppercase sm:inline">Sound On</span>
@@ -622,6 +693,13 @@ export default function NewYear2027Page() {
                 </div>
               </div>
             </motion.section>
+
+            {/* Live Aggregate Celebration Entry Counter */}
+            <CelebrationCounter
+              count={entryCount}
+              loading={counterLoading}
+              reducedMotion={prefersReducedMotion}
+            />
           </motion.main>
         )}
       </AnimatePresence>
