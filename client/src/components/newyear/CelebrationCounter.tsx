@@ -1,18 +1,22 @@
 import { useEffect, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 
+export type CounterStatus = 'loading' | 'ready' | 'unavailable';
+
 interface CelebrationCounterProps {
   count: number | null;
-  loading: boolean;
+  status: CounterStatus;
   reducedMotion: boolean;
+  onRetry?: () => void;
 }
 
 const numberFormatter = new Intl.NumberFormat('en-US');
 
 export default function CelebrationCounter({
   count,
-  loading,
+  status,
   reducedMotion,
+  onRetry,
 }: CelebrationCounterProps) {
   const [displayedCount, setDisplayedCount] = useState<number>(count ?? 0);
   const prevCountRef = useRef<number>(0);
@@ -40,7 +44,6 @@ export default function CelebrationCounter({
     const step = (now: number) => {
       const elapsed = now - startTime;
       const progress = Math.min(1, elapsed / durationMs);
-      // Smooth easeOutCubic
       const eased = 1 - Math.pow(1 - progress, 3);
       const current = Math.round(from + (to - from) * eased);
       setDisplayedCount(current);
@@ -83,7 +86,7 @@ export default function CelebrationCounter({
           className="my-4 h-px w-14 bg-gradient-to-r from-transparent via-[#D4AF37]/55 to-transparent"
         />
 
-        {count !== null ? (
+        {status === 'ready' && count !== null ? (
           <>
             <p
               data-testid="celebration-counter-value"
@@ -99,11 +102,39 @@ export default function CelebrationCounter({
               People have entered the celebration.
             </p>
           </>
-        ) : loading ? (
-          <div className="my-3 h-10 w-24 animate-pulse rounded-lg bg-[#D4AF37]/10" />
-        ) : null}
+        ) : status === 'loading' ? (
+          <div
+            data-testid="celebration-counter-loading"
+            aria-live="polite"
+            className="flex flex-col items-center"
+          >
+            <div className="my-2 h-11 w-24 animate-pulse rounded-lg bg-[#D4AF37]/15" />
+            <p className="mt-2 text-xs tracking-[0.14em] text-[#C6BBA6]/75">
+              Loading live celebration count&hellip;
+            </p>
+          </div>
+        ) : (
+          <div
+            data-testid="celebration-counter-unavailable"
+            aria-live="polite"
+            className="flex flex-col items-center"
+          >
+            <p className="text-sm font-medium tracking-[0.04em] text-[#E6C77A]/80">
+              Live count temporarily unavailable
+            </p>
+            {onRetry && (
+              <button
+                type="button"
+                onClick={onRetry}
+                className="mt-2.5 inline-flex min-h-[36px] items-center rounded-full border border-[#D4AF37]/30 px-4 py-1 text-xs uppercase tracking-[0.16em] text-[#E6C77A] transition-colors hover:border-[#E6C77A]/65 hover:bg-[#D4AF37]/10"
+              >
+                Retry
+              </button>
+            )}
+          </div>
+        )}
 
-        <p className="mt-2.5 text-xs tracking-[0.1em] text-[#C6BBA6]/80 sm:text-sm">
+        <p className="mt-3 text-xs tracking-[0.1em] text-[#C6BBA6]/80 sm:text-sm">
           Thank you for being part of this moment.
         </p>
       </div>

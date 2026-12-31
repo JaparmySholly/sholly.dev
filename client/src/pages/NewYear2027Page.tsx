@@ -12,7 +12,9 @@ import {
 import FireworksCanvas, {
   type FireworksCanvasHandle,
 } from '../components/newyear/FireworksCanvas';
-import CelebrationCounter from '../components/newyear/CelebrationCounter';
+import CelebrationCounter, {
+  type CounterStatus,
+} from '../components/newyear/CelebrationCounter';
 import { newYearAudio } from '../lib/newYearAudio';
 import {
   fetchCelebrationCount,
@@ -51,14 +53,25 @@ export default function NewYear2027Page() {
   );
   const [audioFailed, setAudioFailed] = useState(false);
   const [entryCount, setEntryCount] = useState<number | null>(null);
-  const [counterLoading, setCounterLoading] = useState(true);
+  const [counterStatus, setCounterStatus] = useState<CounterStatus>('loading');
   const [shareStatus, setShareStatus] = useState<'idle' | 'shared' | 'copied'>(
     'idle'
   );
   const [isTouchDevice, setIsTouchDevice] = useState(false);
   const enterTimerRef = useRef<number | null>(null);
   const shareTimerRef = useRef<number | null>(null);
-  const entrySubmittedRef = useRef(false);
+  const entryInFlightRef = useRef(false);
+
+  const loadInitialCount = useCallback(async () => {
+    setCounterStatus((prev) => (prev === 'ready' ? 'ready' : 'loading'));
+    const count = await fetchCelebrationCount();
+    if (count !== null) {
+      setEntryCount((prev) => (prev === null ? count : Math.max(prev, count)));
+      setCounterStatus('ready');
+    } else {
+      setCounterStatus((prev) => (prev === 'ready' ? 'ready' : 'unavailable'));
+    }
+  }, []);
 
   // Detect touch capability & prefetch aggregate celebration count
   useEffect(() => {
@@ -67,23 +80,8 @@ export default function NewYear2027Page() {
         'ontouchstart' in window || navigator.maxTouchPoints > 0
       );
     }
-
-    let active = true;
-    fetchCelebrationCount()
-      .then((count) => {
-        if (!active) return;
-        if (count !== null) {
-          setEntryCount((prev) => (prev === null ? count : Math.max(prev, count)));
-        }
-      })
-      .finally(() => {
-        if (active) setCounterLoading(false);
-      });
-
-    return () => {
-      active = false;
-    };
-  }, []);
+    void loadInitialCount();
+  }, [loadInitialCount]);
 
   // Route-specific document metadata (restores originals on unmount)
   useEffect(() => {
@@ -177,16 +175,20 @@ export default function NewYear2027Page() {
     }
 
     // Record anonymous browser/device entry once and refresh aggregate count
-    if (!entrySubmittedRef.current) {
-      entrySubmittedRef.current = true;
+    if (!entryInFlightRef.current) {
+      entryInFlightRef.current = true;
+      setCounterStatus((prev) => (prev === 'ready' ? 'ready' : 'loading'));
       void recordCelebrationEntryOnce()
         .then((count) => {
           if (count !== null) {
             setEntryCount(count);
+            setCounterStatus('ready');
+          } else {
+            setCounterStatus((prev) => (prev === 'ready' ? 'ready' : 'unavailable'));
           }
         })
         .finally(() => {
-          setCounterLoading(false);
+          entryInFlightRef.current = false;
         });
     }
 
@@ -697,8 +699,11 @@ export default function NewYear2027Page() {
             {/* Live Aggregate Celebration Entry Counter */}
             <CelebrationCounter
               count={entryCount}
-              loading={counterLoading}
+              status={counterStatus}
               reducedMotion={prefersReducedMotion}
+              onRetry={() => {
+                void loadInitialCount();
+              }}
             />
           </motion.main>
         )}

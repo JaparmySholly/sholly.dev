@@ -136,4 +136,48 @@ describe('New Year 2027 celebration entry counter', () => {
       false
     );
   });
+
+  it('recovers automatically when the celebration_entries table does not exist yet (P2021)', async () => {
+    let tableCreated = false;
+    const rows: Array<{ campaign: string; visitorHash: string }> = [];
+    const mockDb: CelebrationEntryDb = {
+      celebrationEntry: {
+        create: async ({ data }) => {
+          if (!tableCreated) {
+            const err = new Error('Table celebration_entries does not exist in the current database') as Error & { code?: string };
+            err.code = 'P2021';
+            throw err;
+          }
+          rows.push(data);
+          return { id: crypto.randomUUID() };
+        },
+        count: async ({ where }) => {
+          if (!tableCreated) {
+            const err = new Error('Table celebration_entries does not exist in the current database') as Error & { code?: string };
+            err.code = 'P2021';
+            throw err;
+          }
+          return rows.filter((r) => r.campaign === where.campaign).length;
+        },
+      },
+      $executeRawUnsafe: async (sql: string) => {
+        if (sql.includes('CREATE TABLE IF NOT EXISTS')) {
+          tableCreated = true;
+        }
+        return 0;
+      },
+    };
+
+    const initial = await getCelebrationEntryCount(NEW_YEAR_2027_CAMPAIGN, mockDb);
+    assert.equal(tableCreated, true);
+    assert.equal(initial.count, 0);
+
+    const entered = await recordCelebrationEntry(
+      crypto.randomUUID(),
+      NEW_YEAR_2027_CAMPAIGN,
+      mockDb
+    );
+    assert.equal(entered.counted, true);
+    assert.equal(entered.count, 1);
+  });
 });
